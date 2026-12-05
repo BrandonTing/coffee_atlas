@@ -16,7 +16,7 @@ Developer and agent collaboration conventions are in [AGENTS.md](AGENTS.md). Thi
 
 ## Local development
 
-Use Node 22.17 or later and npm. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree.
+Use Node 22.17+ within the 22.x line, or Node 24 and later, with npm. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree.
 
 ```sh
 npm ci
