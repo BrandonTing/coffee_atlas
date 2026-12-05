@@ -1,0 +1,16 @@
+body {
+	margin: 0;
+	background: #f8f4eb;
+	color: #30251d;
+	font-family: system-ui, sans-serif;
+	line-height: 1.55;
+}
+
+a {
+	color: #704126;
+}
+
+a:focus-visible {
+	outline: 3px solid #704126;
+	outline-offset: 4px;
+}
