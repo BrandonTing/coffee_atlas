@@ -16,7 +16,7 @@ Developer and agent collaboration conventions are in [AGENTS.md](AGENTS.md). Thi
 
 ## Local development
 
-Use npm and Node 22.18+, 24.11+, or 26+ within the ranges in `package.json`. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree, including the project-local Vite+ CLI. npm scripts use that CLI without requiring a global install.
+Use npm with Node 24.11+ within the 24.x line, or Node 26 or later. npm enforces the Node range in `package.json` during installation. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree, including the project-local Vite+ CLI. npm scripts use that CLI without requiring a global install.
 
 ```sh
 npm ci
