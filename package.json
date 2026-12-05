@@ -16,11 +16,13 @@
     "check:worker": "npm run build && wrangler deploy --dry-run"
   },
   "dependencies": {
+    "@stylexjs/stylex": "0.19.2",
     "effect": "4.1.2"
   },
   "devDependencies": {
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.2",
+    "@stylexjs/unplugin": "0.19.2",
     "@sveltejs/adapter-cloudflare": "8.0.2",
     "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "7.0.0",

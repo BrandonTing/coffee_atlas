@@ -10,7 +10,14 @@ test('Discovery and Brew Journey are accessible from the mobile home', async ({ 
 	);
 	expect(hasHorizontalOverflow).toBe(false);
 
-	await page.getByRole('link', { name: 'Discover a bean' }).tap();
+	const discovery = page.getByRole('link', { name: 'Discover a bean' });
+	await expect(discovery).toHaveCSS('display', 'grid');
+	await expect(discovery).toHaveCSS('border-top-width', '1px');
+	await page.keyboard.press('Tab');
+	await expect(discovery).toBeFocused();
+	await expect(discovery).toHaveCSS('outline-width', '3px');
+	await expect(discovery.getByText('Discover a bean')).toHaveCSS('text-decoration-line', 'underline');
+	await discovery.tap();
 	await expect(page.getByRole('heading', { name: 'Discover a bean' })).toBeVisible();
 	await page.getByRole('link', { name: 'Back to Coffee Atlas' }).tap();
 

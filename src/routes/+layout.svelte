@@ -1,32 +1,30 @@
 <script lang="ts">
+	import * as stylex from '@stylexjs/stylex';
+	import '../app.css';
+
 	let { children } = $props();
+
+	if (import.meta.env.DEV) {
+		$effect(() => {
+			void import('virtual:stylex:runtime');
+		});
+	}
+
+	const styles = stylex.create({
+		main: {
+			maxWidth: '38rem',
+			marginInline: 'auto',
+			padding: 'clamp(1rem, 5vw, 3rem)'
+		}
+	});
 </script>
 
-<main>
+<svelte:head>
+	{#if import.meta.env.DEV}
+		<link rel="stylesheet" href="/virtual:stylex.css" />
+	{/if}
+</svelte:head>
+
+<main {...stylex.attrs(styles.main)}>
 	{@render children()}
 </main>
-
-<style>
-	:global(body) {
-		margin: 0;
-		background: #f8f4eb;
-		color: #30251d;
-		font-family: system-ui, sans-serif;
-		line-height: 1.55;
-	}
-
-	:global(a) {
-		color: #704126;
-	}
-
-	:global(a:focus-visible) {
-		outline: 3px solid #704126;
-		outline-offset: 4px;
-	}
-
-	main {
-		max-width: 38rem;
-		margin-inline: auto;
-		padding: clamp(1rem, 5vw, 3rem);
-	}
-</style>
