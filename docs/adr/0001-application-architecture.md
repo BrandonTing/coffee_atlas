@@ -23,7 +23,7 @@
 
 Application workflows can be tested without a browser or production credentials. Server handlers must deliberately translate Effect results into browser-safe responses.
 
-Open: install/build/runtime verification; feature-specific transport; StyleX evaluation when styling the application. TanStack AI is deferred in [ADR 0002](0002-ai-integration-boundary.md). State-machine adoption remains feature-specific. No persistence technology or conversation recovery mechanism is selected here; those choices belong to the slices that need them.
+Open: feature-specific transport; StyleX evaluation when styling the application. TanStack AI is deferred in [ADR 0002](0002-ai-integration-boundary.md). State-machine adoption remains feature-specific. No persistence technology or conversation recovery mechanism is selected here; those choices belong to the slices that need them.
 
 Version evidence checked on 2026-11-03 (baseline approved in interview; not yet installed):
 
@@ -41,4 +41,10 @@ Operational recommendations pending implementation review: read secrets from ser
 
 ## Status
 
-Proposed — reflects interview agreements; awaiting maintainer review of the complete ADR. No application code implemented.
+Proposed — reflects interview agreements; awaiting maintainer review of the complete ADR. This status records the original decision session.
+
+## Slice 1 implementation verification
+
+The lockfile installs the selected SvelteKit, Effect, and adapter versions. It pins Vite 8.4.1 and Wrangler 4.171.0 within the peer ranges to pick up security fixes. The Worker uses a pinned compatibility date and enables `nodejs_compat` for SvelteKit's `node:async_hooks` import.
+
+A temporary SvelteKit server route ran Effect's schema decoder under local Wrangler and returned HTTP 200 with the decoded JSON. The probe was removed from the application. Automated smoke tests exercise the built Worker, its stylesheet, and both mobile placeholder routes. The AI Provider and its boundary tests belong to the next slice.

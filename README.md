@@ -6,10 +6,35 @@ Coffee Atlas is an AI-native, mobile-first coffee learning and brewing journal. 
 
 ## Project status
 
-The application has not been scaffolded yet. Implementation begins with [Issue #2 — Foundation](https://github.com/BrandonTing/coffee_atlas/issues/2).
+The [Issue #2 foundation](https://github.com/BrandonTing/coffee_atlas/issues/2) provides the mobile home and placeholder routes for Discovery and Brew Journeys. The AI Provider is deferred to the next slice.
 
 - [Roadmap and product principles — Issue #1](https://github.com/BrandonTing/coffee_atlas/issues/1)
 - [Discover a coffee bean — Issue #3](https://github.com/BrandonTing/coffee_atlas/issues/3)
 - [Brew, reflect and confirm a record — Issue #4](https://github.com/BrandonTing/coffee_atlas/issues/4)
 
-Developer/agent collaboration conventions are maintained in `AGENTS.md` once merged. This repository uses feature-first tickets and AI-assisted, learning-driven implementation.
+Developer and agent collaboration conventions are in [AGENTS.md](AGENTS.md). This repository uses feature-first tickets and AI-assisted, learning-driven implementation.
+
+## Local development
+
+Use Node 22.17 or later and npm. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173. This slice needs no environment variables or credentials.
+
+## Checks and Workers preview
+
+```sh
+npm run check
+npm run lint
+npx playwright install chromium
+npm test
+npm run check:worker
+```
+
+The Playwright test builds the app, starts local Wrangler, and navigates both placeholder routes at a mobile viewport. On Linux, use `npx playwright install --with-deps chromium` if browser system libraries are missing.
+
+Run `npm run preview` to inspect the production build at http://localhost:8787. Wrangler runs the SvelteKit Worker and serves built browser assets from the directory in [wrangler.jsonc](wrangler.jsonc). The `check:worker` script verifies deployment packaging with a dry run.
