@@ -16,7 +16,7 @@ Developer and agent collaboration conventions are in [AGENTS.md](AGENTS.md). Thi
 
 ## Local development
 
-Use Node 22.17+ within the 22.x line, or Node 24 and later, with npm. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree.
+Use npm and Node 22.18+, 24.11+, or 26+ within the ranges in `package.json`. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The npm lockfile pins the dependency tree, including the project-local Vite+ CLI. npm scripts use that CLI without requiring a global install.
 
 ```sh
 npm ci
@@ -35,6 +35,6 @@ npm test
 npm run check:worker
 ```
 
-The Playwright test builds the app, starts local Wrangler, and navigates both placeholder routes at a mobile viewport. On Linux, use `npx playwright install --with-deps chromium` if browser system libraries are missing.
+Vite+ lints scripts, and `svelte-check` checks Svelte components. The Playwright suite builds the app, starts local Wrangler, and navigates both placeholder routes at a mobile viewport. On Linux, use `npx playwright install --with-deps chromium` if browser system libraries are missing.
 
 Run `npm run preview` to inspect the production build at http://localhost:8787. Wrangler runs the SvelteKit Worker and serves built browser assets from the directory in [wrangler.jsonc](wrangler.jsonc). The `check:worker` script verifies deployment packaging with a dry run.

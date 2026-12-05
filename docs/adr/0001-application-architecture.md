@@ -45,6 +45,6 @@ Proposed — reflects interview agreements; awaiting maintainer review of the co
 
 ## Slice 1 implementation verification
 
-The lockfile installs the selected SvelteKit, Effect, and adapter versions. It pins Vite 8.4.1 and Wrangler 4.171.0 within the peer ranges to pick up security fixes. The Worker uses a pinned compatibility date and enables `nodejs_compat` for SvelteKit's `node:async_hooks` import.
+The lockfile installs the selected SvelteKit, Effect, and adapter versions. It uses [Vite+ as requested in #2](https://github.com/BrandonTing/coffee_atlas/issues/2#issuecomment-6713991786), pinned to 1.9.0 with its Vite 8.4.0 core. Wrangler 4.171.0 falls within the adapter's peer range. The Worker uses a pinned compatibility date and enables `nodejs_compat` for SvelteKit's `node:async_hooks` import.
 
-A temporary SvelteKit server route ran Effect's schema decoder under local Wrangler and returned HTTP 200 with the decoded JSON. The probe was removed from the application. Automated smoke tests exercise the built Worker, its stylesheet, and both mobile placeholder routes. The AI Provider and its boundary tests belong to the next slice.
+A temporary SvelteKit GET handler used `Effect.runPromise(Schema.decodeUnknownEffect(Schema.Struct({ message: Schema.String }))({ message: 'Effect on Workers' }))` and returned the result via `Response.json`. An HTTP request against `npm run preview` returned 200 and the decoded JSON. The probe was removed from the application. Automated smoke tests exercise the built Worker, its stylesheet, and both mobile placeholder routes. The AI Provider and its boundary tests belong to the next slice.
