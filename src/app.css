@@ -1,0 +1,19 @@
+body {
+	margin: 0;
+	padding: clamp(0.75rem, 5vw, 2rem);
+	background: #f8f4eb;
+	color: #30251d;
+	font-family: system-ui, sans-serif;
+	line-height: 1.55;
+}
+
+@layer base {
+	a {
+		color: inherit;
+	}
+}
+
+a:focus-visible {
+	outline: 3px solid #b67931;
+	outline-offset: 4px;
+}
