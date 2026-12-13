@@ -16,7 +16,7 @@ Developer and agent collaboration conventions are in [AGENTS.md](AGENTS.md). Thi
 
 ## Local development
 
-Use [pnpm](https://pnpm.io/installation) 12.26.0 with Node 24.11+ within the 24.x line, or Node 26 or later. pnpm enforces the Node range in `package.json` during installation. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The pnpm lockfile pins the dependency tree, including the project-local Vite+ CLI. pnpm scripts use that CLI without requiring a global install.
+Use [pnpm](https://pnpm.io/installation) 12.29.0 with Node 24.11+ within the 24.x line, or Node 26 or later. pnpm enforces the Node range in `package.json` during installation. SvelteKit 3.1.1, Effect 4.1.2, and the Cloudflare adapter 8.0.2 follow [ADR 0001](docs/adr/0001-application-architecture.md). The pnpm lockfile pins the dependency tree, including the project-local Vite+ CLI. pnpm scripts use that CLI without requiring a global install.
 
 ```sh
 pnpm install --frozen-lockfile
