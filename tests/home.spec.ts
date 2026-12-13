@@ -19,6 +19,9 @@ test('Discovery and Brew Journey are accessible from the mobile home', async ({ 
 	await expect(discovery.getByText('Discover a bean')).toHaveCSS('text-decoration-line', 'underline');
 	await discovery.tap();
 	await expect(page.getByRole('heading', { name: 'Discover a bean' })).toBeVisible();
+	await expect(page.getByText('Ratio 1:16', { exact: true })).toBeVisible();
+	await page.getByRole('spinbutton', { name: 'Dose (g)' }).fill('16');
+	await expect(page.getByText('Ratio 1:15', { exact: true })).toBeVisible();
 	await page.getByRole('link', { name: 'Back to Coffee Atlas' }).tap();
 
 	await page.getByRole('link', { name: 'Continue a Brew Journey' }).tap();
