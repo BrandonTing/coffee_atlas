@@ -1,32 +1,45 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-
+	import highlands from './discover/highlands.png';
 	import * as stylex from '@stylexjs/stylex';
 
 	const styles = stylex.create({
+		landscape: {
+			display: 'block',
+			width: '100%',
+			height: 'auto',
+			imageRendering: 'pixelated',
+			borderWidth: 2,
+			borderStyle: 'solid',
+			borderColor: '#9ca779',
+			boxSizing: 'border-box'
+		},
 		title: {
-			marginBlockEnd: 0,
+			margin: '0.875rem 0 0',
 			fontFamily: 'Georgia, serif',
-			fontSize: 'clamp(2.5rem, 9vw, 5rem)',
+			fontSize: 'clamp(2.125rem, 8vw, 3.75rem)',
 			lineHeight: 1.1
 		},
 		actions: {
 			display: 'grid',
 			gap: '0.75rem',
-			marginBlockStart: '2rem'
+			marginBlockStart: '1.25rem'
 		},
 		link: {
 			display: 'grid',
 			gap: '0.25rem',
 			padding: '1rem 1.25rem',
-			borderWidth: 1,
-			borderStyle: 'solid',
-			borderColor: '#b89980',
-			borderRadius: '0.75rem',
-			backgroundColor: '#fffdf8',
+			borderWidth: 3,
+			borderStyle: 'double',
+			borderColor: '#6e5536',
+			backgroundColor: '#f3e6c5',
+			color: '#2a2922',
+			boxShadow: '3px 3px #0d1814',
 			textDecoration: 'none'
 		},
 		label: {
+			fontFamily: 'monospace',
+			fontSize: '1rem',
 			textDecoration: {
 				default: 'none',
 				[stylex.when.ancestor(':hover')]: 'underline',
@@ -44,6 +57,7 @@
 	<meta name="description" content="Discover coffee beans and keep learning with every brew." />
 </svelte:head>
 
+<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.landscape)} />
 <h1 {...stylex.attrs(styles.title)}>Coffee Atlas</h1>
 <p>Turn every cup into an experiment, and every experiment into knowledge.</p>
 

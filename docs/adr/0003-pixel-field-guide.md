@@ -2,10 +2,10 @@
 
 ## Context
 
-We tried a single mobile Discover view with pixel-art terrain and an editable recipe. The maintainer approved the direction. It makes exploring a bean’s origin feel like reading a field guide while keeping recipe editing easy to scan and use on a phone. [Discover #3 design discussion](https://github.com/BrandonTing/coffee_atlas/issues/3#issuecomment-7666836750)
+Coffee Atlas is a handheld field guide for exploring coffee and a journal for what you learn at the brewer. The mobile Discover prototype showed how pixel-art terrain can give a bean’s origin a sense of place while the recipe stays easy to read and edit. [Discover #3 design discussion](https://github.com/BrandonTing/coffee_atlas/issues/3#issuecomment-7666836750)
 
 ## Decision
 
-- Use original pixel illustrations, parchment panels, and restrained monospace labels to establish the field-guide style. Use readable body text, native numeric controls, and visible focus indicators for brewing tasks.
-- Use pixel terrain as illustration. On the future origin map, highlight a region when that is the finest resolution the evidence supports. Place a precise marker only when the location is verified.
-- Apply the direction first to the [Discover sample view](../../src/routes/discover/+page.svelte). Extend it as other views are built and reviewed on mobile.
+- Use a shared field-guide style across Home, Discover, and Brew Journeys. Forest greens, original pixel illustrations, parchment panels, and compact monospace labels set the mood. Keep reading, navigation, and numeric entry comfortable on a phone.
+- Write like a curious brewing companion. Use plain verbs, give the reason for a suggestion, and invite the reader to taste and adjust. Keep observations, suggestions, and unknowns clear.
+- Let future maps feel like exploration. Pixel terrain is illustrative. Highlight a region when it is the finest resolution the evidence supports, and place a precise marker only when its location is verified.

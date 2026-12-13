@@ -14,7 +14,10 @@
 		main: {
 			maxWidth: '38rem',
 			marginInline: 'auto',
-			padding: 'clamp(1rem, 5vw, 3rem)'
+			padding: 'clamp(0.875rem, 4vw, 1.125rem)',
+			backgroundColor: '#1b2824',
+			color: '#f8edd0',
+			borderRadius: '0.75rem'
 		}
 	});
 </script>

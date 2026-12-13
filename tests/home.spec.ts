@@ -12,7 +12,7 @@ test('Discovery and Brew Journey are accessible from the mobile home', async ({ 
 
 	const discovery = page.getByRole('link', { name: 'Discover a bean' });
 	await expect(discovery).toHaveCSS('display', 'grid');
-	await expect(discovery).toHaveCSS('border-top-width', '1px');
+	await expect(discovery).toHaveCSS('border-top-width', '3px');
 	await page.keyboard.press('Tab');
 	await expect(discovery).toBeFocused();
 	await expect(discovery).toHaveCSS('outline-width', '3px');

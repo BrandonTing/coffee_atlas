@@ -10,15 +10,6 @@
 		: undefined);
 
 	const styles = stylex.create({
-		view: {
-			maxWidth: '32.5rem',
-			marginInline: 'auto',
-			padding: '1.125rem',
-			backgroundColor: '#1b2824',
-			color: '#f8edd0',
-			borderRadius: '0.75rem'
-		},
-		back: { color: '#ffcb78' },
 		hero: {
 			position: 'relative',
 			margin: '0.875rem 0 0',
@@ -77,33 +68,31 @@
 	<title>Discover a bean · Coffee Atlas</title>
 </svelte:head>
 
-<section {...stylex.attrs(styles.view)} aria-labelledby="discover-title">
-	<a href={resolve('/')} {...stylex.attrs(styles.back)}>Back to Coffee Atlas</a>
-	<figure {...stylex.attrs(styles.hero)}>
-		<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.image)} />
-		<figcaption {...stylex.attrs(styles.region)}>Sample origin · Colombia</figcaption>
-	</figure>
-	<h1 id="discover-title" {...stylex.attrs(styles.title)}>Discover a bean</h1>
-	<p {...stylex.attrs(styles.origin)}>Autumn Ridge · Fictional sample bean · Washed · Medium roast</p>
-	<p {...stylex.attrs(styles.description)}>Try adjusting this sample pour-over recipe.</p>
+<a href={resolve('/')}>Back to Coffee Atlas</a>
+<figure {...stylex.attrs(styles.hero)}>
+	<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.image)} />
+	<figcaption {...stylex.attrs(styles.region)}>Sample origin · Colombia</figcaption>
+</figure>
+<h1 {...stylex.attrs(styles.title)}>Discover a bean</h1>
+<p {...stylex.attrs(styles.origin)}>Autumn Ridge · Fictional sample bean · Washed · Medium roast</p>
+<p {...stylex.attrs(styles.description)}>Try adjusting this sample pour-over recipe.</p>
 
-	<section {...stylex.attrs(styles.recipe)} aria-labelledby="recipe-title">
-		<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>Starting recipe</h2>
-		<div {...stylex.attrs(styles.fields)}>
-			<label {...stylex.attrs(styles.label)}>
-				Dose (g)
-				<input {...stylex.attrs(styles.input)} type="number" min="1" step="0.1" bind:value={dose} />
-			</label>
-			<label {...stylex.attrs(styles.label)}>
-				Water (g)
-				<input {...stylex.attrs(styles.input)} type="number" min="1" step="1" bind:value={water} />
-			</label>
-			<label {...stylex.attrs(styles.label)}>
-				Temp. (°C)
-				<input {...stylex.attrs(styles.input)} type="number" min="1" max="100" step="1" value="92" />
-			</label>
-		</div>
-		<output {...stylex.attrs(styles.ratio)}>{ratio ? `Ratio ${ratio}` : 'Enter a positive dose and water amount'}</output>
-		<p {...stylex.attrs(styles.tip)}><strong>Why this recipe?</strong> A 1:16 ratio gives you a baseline. Taste first, then change one variable on the next brew.</p>
-	</section>
+<section {...stylex.attrs(styles.recipe)} aria-labelledby="recipe-title">
+	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>Starting recipe</h2>
+	<div {...stylex.attrs(styles.fields)}>
+		<label {...stylex.attrs(styles.label)}>
+			Dose (g)
+			<input {...stylex.attrs(styles.input)} type="number" min="1" step="0.1" bind:value={dose} />
+		</label>
+		<label {...stylex.attrs(styles.label)}>
+			Water (g)
+			<input {...stylex.attrs(styles.input)} type="number" min="1" step="1" bind:value={water} />
+		</label>
+		<label {...stylex.attrs(styles.label)}>
+			Temp. (°C)
+			<input {...stylex.attrs(styles.input)} type="number" min="1" max="100" step="1" value="92" />
+		</label>
+	</div>
+	<output {...stylex.attrs(styles.ratio)}>{ratio ? `Ratio ${ratio}` : 'Enter a positive dose and water amount'}</output>
+	<p {...stylex.attrs(styles.tip)}><strong>Why this recipe?</strong> A 1:16 ratio gives you a baseline. Taste first, then change one variable on the next brew.</p>
 </section>
