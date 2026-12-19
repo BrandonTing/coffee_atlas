@@ -12,6 +12,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "vp lint",
     "test": "playwright test",
+    "test:alchemy": "ATLAS_ALCHEMY=1 node --test --test-concurrency=1 spike/*.test.mjs",
     "build": "vp build",
     "preview": "pnpm run build && wrangler dev",
     "check:worker": "pnpm run build && wrangler deploy --dry-run"
@@ -21,6 +22,9 @@
     "effect": "4.1.2"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.85",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.85",
+    "@effect/platform-node": "4.1.2",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.2",
     "@stylexjs/unplugin": "0.19.2",
@@ -28,6 +32,8 @@
     "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "7.0.0",
     "@types/node": "22.20.7",
+    "alchemy": "2.0.0-beta.85",
+    "miniflare": "5.20261201.0-beta",
     "svelte": "5.57.1",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",

@@ -5,7 +5,7 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [
-		sveltekit({ adapter: adapter() }),
+		sveltekit(process.env.ATLAS_ALCHEMY === '1' ? {} : { adapter: adapter() }),
 		{
 			...stylex.vite({ useCSSLayers: true }),
 			// StyleX processes the JavaScript emitted by the Svelte compiler.
