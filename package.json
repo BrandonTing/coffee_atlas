@@ -11,10 +11,11 @@
     "dev": "vp dev",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "vp lint",
-    "test": "playwright test",
+    "test": "pnpm run test:unit && playwright test",
     "build": "vp build",
     "preview": "pnpm run build && wrangler dev",
-    "check:worker": "pnpm run build && wrangler deploy --dry-run"
+    "check:worker": "pnpm run build && wrangler deploy --dry-run",
+    "test:unit": "node --test src/lib/server/*.test.ts"
   },
   "dependencies": {
     "@stylexjs/stylex": "0.19.2",
