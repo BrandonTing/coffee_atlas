@@ -1,0 +1,24 @@
+name: cf local spike
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: coffee-atlas-cf-spike
+  cancel-in-progress: false
+jobs:
+  local:
+    if: github.head_ref == 'spike/deploy-cf' && github.event.pull_request.head.repo.full_name == github.repository && vars.ATLAS_CF_ACTIONS_QUOTA_CHECKED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.1'
+      - run: npm install --global pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm spike:cf

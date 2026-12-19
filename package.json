@@ -14,7 +14,8 @@
     "test": "playwright test",
     "build": "vp build",
     "preview": "pnpm run build && wrangler dev",
-    "check:worker": "pnpm run build && wrangler deploy --dry-run"
+    "check:worker": "pnpm run build && wrangler deploy --dry-run",
+    "spike:cf": "node --test spike/config.test.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext --allowImportingTsExtensions --types node spike/worker/*.ts && pnpm run build && node spike/local.mjs"
   },
   "dependencies": {
     "@stylexjs/stylex": "0.19.2",
@@ -28,6 +29,7 @@
     "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "7.0.0",
     "@types/node": "22.20.7",
+    "cf": "1.2.0",
     "svelte": "5.57.1",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",

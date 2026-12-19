@@ -1,0 +1,9 @@
+{
+  "name": "cf-artifact",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "cf": "1.2.0",
+    "wrangler": "4.171.0"
+  }
+}
