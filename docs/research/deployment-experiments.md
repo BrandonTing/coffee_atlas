@@ -27,3 +27,11 @@ For each candidate, record the commit, PR, run, resource ownership and timestamp
 5. Close the PR. Verify the Worker, database and dedicated Access application disappear, repeat cleanup and check other previews still work. Test cancellation recovery from a fresh runner. Account separately for any retained shared state.
 
 Leave the ADR and [production adoption](https://github.com/BrandonTing/coffee_atlas/issues/16) pending until the comparison has been reviewed.
+
+## cf 1.2.0 · local workaround verified
+
+[Candidate 89f880a and reproduction steps](https://github.com/BrandonTing/coffee_atlas/blob/89f880af536a03b01f8ce99275506f7c810807ab/docs/research/cf-spike.md). Independently repeated `pnpm exec cf migrate --dry-run`. It detected SvelteKit and explicitly rejected migration. The candidate keeps adapter-cloudflare, stages a separate Worker package and uses cf with Wrangler bundling. Maintaining that extra packaging step is an ongoing cost.
+
+The initial `pnpm spike:cf` took 19.49 s. A second run passed the packaged manifest checks, HTTP checks, emulated database isolation and continuity across revisions, then removed temporary state. The CLI logs cancellation when the runner intentionally terminates dev servers. Both existing Playwright tests also passed on rerun (9.1 s) against the Wrangler control.
+
+The dummy marker is plaintext fixture data. The local configuration refuses Cloudflare credentials. A remote implementation still needs resource creation, private routing, state recovery and teardown. The inactive workflow template runs only local emulation. The current GitHub OAuth grant lacks workflow scope, so no workflow was installed.
