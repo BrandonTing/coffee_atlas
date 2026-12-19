@@ -35,3 +35,22 @@ Leave the ADR and [production adoption](https://github.com/BrandonTing/coffee_at
 The initial `pnpm spike:cf` took 19.49 s. A second run passed the packaged manifest checks, HTTP checks, emulated database isolation and continuity across revisions, then removed temporary state. The CLI logs cancellation when the runner intentionally terminates dev servers. Both existing Playwright tests also passed on rerun (9.1 s) against the Wrangler control.
 
 The dummy marker is plaintext fixture data. The local configuration refuses Cloudflare credentials. A remote implementation still needs resource creation, private routing, state recovery and teardown. The inactive workflow template runs only local emulation. The current GitHub OAuth grant lacks workflow scope, so no workflow was installed.
+
+## Alchemy v2 · local plan and runtime verified separately
+
+[Candidate d0457e7 and reproduction steps](https://github.com/BrandonTing/coffee_atlas/blob/d0457e7d8998fd22516743afb7a236df7ea7c04d/docs/research/alchemy-spike.md). The initial three tests took 18.19 s. Independently reran `pnpm run test:alchemy` (3 passed, 20.23 s) and the Wrangler control `pnpm test` (2 passed, 9.6 s).
+
+The stack used temporary filesystem state. Its local plan updated the Worker while preserving D1 and reported two deletes followed by zero on repeated destruction. The runtime test loaded generated modules in workerd with manually supplied bindings. It checked SSR, hashed CSS, dummy configuration and isolated D1 counters. The dev server uses Node SSR. A successful runtime test can still miss a mismatch between the declared stack and deployed bindings.
+
+## Comparison and review
+
+| Question | cf 1.2.0 | Alchemy 2.0.0-beta.85 |
+| --- | --- | --- |
+| What must we maintain? | Extra Worker project, adapter output mapping and custom Effect process cleanup | Injected adapter, five direct development dependencies and a sql-d1 override for Effect 4.1.2 |
+| What survived an update? | Emulated D1 data across sequential dev servers | Local stack state across compilations, plus a separate runtime persistence check |
+| What did cleanup prove? | Temporary directory removal on success and a tested SIGTERM path | Local plan deletes resources and a second destroy has no work |
+| What remains uncertain? | Ownership and reconciliation across runners | Remote state bootstrap, cost, recovery and provider binding fidelity |
+
+The two suites exercise different operations. Their durations do not establish a speed advantage. Alchemy provided stronger local evidence for resource planning. Its dependency constraints and shared state costs need investigation before adoption. For cf, record expected counters directly in the scenario table before extending the suite, since the current test derives the expected count from a revision label.
+
+**Status: partial.** Both branches deliberately reject live execution. Credentials alone cannot enable them. Neither has working PR-close teardown, Access provisioning, live rollback or drift repair. Both workflow templates are inactive. Test the privacy boundary and reconcile the actual deployed bindings before evaluating remote recovery. Keep #15 open.
