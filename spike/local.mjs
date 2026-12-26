@@ -36,10 +36,10 @@ async function exercise(state) {
   assert.equal(config.env.FIXTURE.type, "d1");
   assert.ok(existsSync(join(output, "bundle", config.manifest.mainModule)));
   assert.ok(!existsSync(join(output, "assets", "_worker.js")));
-  for (const [pr, revision, mode] of [
-    ["15", "a", "deterministic"],
-    ["16", "b", "dummy"],
-    ["15", "c", "deterministic"],
+  for (const [pr, revision, mode, visits] of [
+    ["15", "a", "deterministic", 1],
+    ["16", "b", "dummy", 1],
+    ["15", "c", "deterministic", 2],
   ]) {
     stop.signal.throwIfAborted();
     const port = 8790 + Number(pr);
@@ -73,7 +73,7 @@ async function exercise(state) {
         pr,
         revision,
         mode,
-        await smoke(origin, pr, revision, mode, revision === "c" ? 2 : 1),
+        await smoke(origin, pr, revision, mode, visits),
       );
     } finally {
       if (server.exitCode === null && server.signalCode === null) {

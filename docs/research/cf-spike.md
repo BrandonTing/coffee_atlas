@@ -29,3 +29,25 @@ Effect brackets the temporary project. Each child process group receives SIGTERM
 The inactive PR workflow template in spike/cf-spike.yml requires installation under .github/workflows by a workflow-authorized maintainer. The available OAuth grant lacked workflow scope and SSH authentication failed. The template is local emulation only, serialized, read-only, same repository and branch, gated by repository variable ATLAS_CF_ACTIONS_QUOTA_CHECKED=yes after checking Actions quota. It has not run. Config requires the local runner flag and rejects common Cloudflare credential variables. The runner only invokes deployment with --dry-run. Never use the fixture IDs for live deployment.
 
 No account credentials or quota evidence. No remote operations. Before adding a live path, follow [the feasibility checks](deployment-feasibility.md) for Workers, D1, Access and Actions. Require verified pre-existing protection before exposure, deny bypasses, probe anonymous stable/alternate URLs and test phone and CI identities. No live provisioning, Access checks, cross-run ownership tracking, revision deployment, rollback, drift repair, interruption recovery or verified remote teardown. The dry run cannot establish these. No production recommendation follows from local packaging.
+
+## Live follow-up · 2026-12-26
+
+The separate remote runner supersedes the local-only limitation above. The original local config still refuses credentials. Use the same trusted checkout and protected state directory throughout. The fixed pr15 experiment requires an otherwise empty account, a pre-existing owner-only all_workers policy and sufficient free quota. It does not manage Access. Set CREDS to the absolute path of an ignored owner-only file defining CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and ATLAS_ACCESS_EMAIL. Do not export these credentials into the app build.
+
+```sh
+pnpm build
+node --env-file="$CREDS" spike/remote.mjs check
+# Creates D1 and intentionally exits 15 after saving its ID and marker.
+node --env-file="$CREDS" spike/remote.mjs interrupt
+node --env-file="$CREDS" spike/remote.mjs apply a
+node --env-file="$CREDS" spike/remote.mjs apply b
+node --env-file="$CREDS" spike/remote.mjs rollback a
+node --env-file="$CREDS" spike/remote.mjs verify a
+node --env-file="$CREDS" spike/remote.mjs destroy
+node --env-file="$CREDS" spike/remote.mjs destroy
+```
+
+- cf 1.2.0 created D1. After the controlled interruption the next process reused that database, built a separate Worker package without the token and ran cf deploy --prebuilt. A took 19.34 s excluding the app build, initial D1 creation and separately run HTTP verification. B took 16.57 s including verification. Timings differ in scope from Alchemy.
+- Cloudflare routed 100% to version 1, then 2, then 1. The maintainer confirmed authenticated mobile rendering. Anonymous requests to the root, fixture and favicon redirected to Access. The tested version URL returned 404. The active version had the expected D1, assets, revision and dummy mode. A marker written directly via the D1 API survived update and rollback.
+- Custom API checks caught the deliberate mismatch when verifying B after rollback. This does not establish built-in drift detection. The runner used Cloudflare REST calls for inventory, traffic rollback, SQL checks and deletion. Destruction took 2.98 s. A second destroy found zero Workers and databases. The account-wide policy remains.
+- The ignored .cloudflare/atlas15.json checkpoint records ownership. Interruption before the checkpoint or loss of the file requires manual reconciliation. This test stopped after the checkpoint. It does not prove arbitrary crash recovery, live cross-PR isolation, authenticated fixture execution, CI teardown or billing. No paid features were enabled.
