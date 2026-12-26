@@ -1,6 +1,6 @@
 # Deployment feasibility for [#15](https://github.com/BrandonTing/coffee_atlas/issues/15)
 
-**Scope.** Run disposable deployments with cf and Alchemy v2. Keep Wrangler 4.171.0 as the [local control](workers-infrastructure-testing.md). At `7e6b963`, [the scripts](../../package.json) already build and package the [Worker](../../wrangler.jsonc). This review covers source and documentation only. All experiments below remain unverified.
+**Scope.** Run disposable deployments with cf and Alchemy v2. Keep Wrangler 4.171.0 as the [local control](workers-infrastructure-testing.md). At `7e6b963`, [the scripts](https://github.com/BrandonTing/coffee_atlas/blob/4ae12375d49ceca8ce4fc1ffa20881320ab99b67/package.json) already build and package the [Worker](https://github.com/BrandonTing/coffee_atlas/blob/4ae12375d49ceca8ce4fc1ffa20881320ab99b67/wrangler.jsonc). This review covers source and documentation only. All experiments below remain unverified.
 
 ## Private smoke tests on Free
 
@@ -12,7 +12,7 @@ A disposable Worker's stable `<name>.<account>.workers.dev` hostname serves its 
 
 ## Build compatibility
 
-[The Vite config](../../vite.config.ts) configures Kit 3.1.1 with adapter-cloudflare 8.0.2 and StyleX under Vite+ 1.9.0, with Vite aliased to Vite+ core 8.4.0.
+[The Vite config](https://github.com/BrandonTing/coffee_atlas/blob/4ae12375d49ceca8ce4fc1ffa20881320ab99b67/vite.config.ts) configures Kit 3.1.1 with adapter-cloudflare 8.0.2 and StyleX under Vite+ 1.9.0, with Vite aliased to Vite+ core 8.4.0.
 
 - **cf** can [manage account resources alongside Wrangler](https://developers.cloudflare.com/cf/wrangler/). For deployment, inspect [`cf migrate --dry-run`](https://developers.cloudflare.com/cf/wrangler/migrate/) in a disposable copy. Migration adds `cloudflare.config.ts` beside Wrangler config and framework detection can rewrite Vite setup. [Vite+ support](https://developers.cloudflare.com/workers/vite-plugin/vite-plus/) alone does not establish Kit detection or adapter compatibility. Check generated changes, which config the adapter reads, `cf build`, `cf dev` and the existing local preview.
 - **Alchemy v2** [injects its own Kit adapter](https://alchemy.run/cloudflare/frontend/sveltekit/) and adds `nodejs_compat`. Remove the explicit adapter in the experiment. Verify Vite alias resolution and StyleX output. Alchemy dev uses Node SSR with proxied bindings, so also exercise the built Worker.

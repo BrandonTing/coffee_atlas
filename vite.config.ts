@@ -1,11 +1,10 @@
-import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import stylex from '@stylexjs/unplugin';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [
-		sveltekit({ adapter: adapter() }),
+		sveltekit(),
 		{
 			...stylex.vite({ useCSSLayers: true }),
 			// StyleX processes the JavaScript emitted by the Svelte compiler.

@@ -1,5 +1,7 @@
 # ADR 0001: Application architecture
 
+**Amended 2026-12-26.** [ADR 0004](0004-alchemy-deployment.md) supersedes the adapter and deployment tooling choices below. The Workers runtime and Static Assets decision stands.
+
 ## Context
 
 [Foundation #2](https://github.com/BrandonTing/coffee_atlas/issues/2) supports the discovery and review-before-save workflows in [roadmap #1](https://github.com/BrandonTing/coffee_atlas/issues/1). This decision session is documentation-only, in Deep Learning mode.
