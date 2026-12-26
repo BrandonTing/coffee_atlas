@@ -1,0 +1,57 @@
+import { buildInChild } from '@alchemy.run/frontend-frameworks/sveltekit/source';
+import { layer } from '@effect/platform-node/NodeServices';
+import * as Effect from 'effect/Effect';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { parseArgs } from 'node:util';
+import { resolve } from 'node:path';
+import { site } from './site.mjs';
+
+const {
+	values,
+	positionals: [command]
+} = parseArgs({
+	allowPositionals: true,
+	options: {
+		ip: { type: 'string', default: '127.0.0.1' },
+		port: { type: 'string', default: '8787' }
+	}
+});
+const compatibility = {
+	compatibilityDate: site.compatibility.date,
+	compatibilityFlags: site.compatibility.flags
+};
+const { serverModules, clientDirectory } = await Effect.runPromise(
+	buildInChild({ rootDir: process.cwd(), ...compatibility }).pipe(Effect.provide(layer))
+);
+if (!serverModules?.length || !clientDirectory) throw Error('Missing Worker or static assets');
+if (command !== 'build') {
+	const worker = new Miniflare(
+		convertV4MiniflareOptions({
+			...compatibility,
+			host: values.ip,
+			port: command === 'check' ? 0 : Number(values.port),
+			modules: serverModules.map((file) => ({
+				type: 'ESModule',
+				path: resolve('dist', file.name),
+				contents: file.content
+			})),
+			assets: {
+				binding: 'ASSETS',
+				routerConfig: { has_user_worker: true },
+				directory: resolve(clientDirectory)
+			}
+		})
+	);
+	if (command === 'check') {
+		try {
+			const response = await worker.dispatchFetch('http://localhost/');
+			if (!response.ok || !(await response.text()).includes('<title>Coffee Atlas</title>'))
+				throw Error('Worker failed to render the home page');
+		} finally {
+			await worker.dispose();
+		}
+	} else {
+		console.log('Ready on ' + (await worker.ready));
+		for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => worker.dispose());
+	}
+}

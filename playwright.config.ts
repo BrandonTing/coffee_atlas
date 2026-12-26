@@ -9,7 +9,6 @@ export default defineConfig({
 	webServer: {
 		command: 'pnpm run preview --ip 127.0.0.1 --port 4173',
 		wait: { stdout: /Ready on http/ },
-		timeout: 60_000,
-		env: { WRANGLER_SEND_METRICS: 'false' }
+		timeout: 60_000
 	}
 });
