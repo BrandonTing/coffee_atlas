@@ -60,3 +60,24 @@ test checks resource transitions while the runtime test loads the actual
 generated modules in workerd. Testing only through the dev server would
 save a build but exercise Node SSR. In the runtime test, which assertion
 would fail if both PRs accidentally reused the same D1 identity?
+
+## Remote follow-up · 2026-12-26
+
+This supersedes the local-only limitation above for manual runs. The Actions template remains inactive. The live runner fixes the stage at pr15, uses local filesystem state and refuses unrelated Workers or D1 databases. It checks for one account-wide owner-only Access policy before deploying. This is an isolated experiment. The runner never creates or removes that account policy. Keep the same protected local state directory until teardown.
+
+Run from the repository root with Node 26, the pinned dependencies and a private, ignored .env.alchemy.local containing CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and ATLAS_ACCESS_EMAIL. Check current quotas first. Keep provider logs private. Commands below change live infrastructure, except plan and verify.
+
+```sh
+umask 077
+node --env-file=.env.alchemy.local spike/remote.mjs plan
+node --env-file=.env.alchemy.local spike/remote.mjs apply
+node --env-file=.env.alchemy.local spike/remote.mjs apply dummy
+node --env-file=.env.alchemy.local spike/remote.mjs verify dummy
+node --env-file=.env.alchemy.local spike/remote.mjs destroy
+```
+
+- Started with zero Workers and databases. Initial apply took 26.7 s. Anonymous requests to the root, fixture and favicon redirected to Access. The version URL returned 404. The maintainer signed in on a phone and confirmed the styled home page. No live AI calls.
+- Wrote a marker through the D1 API. Updating the mode took 17.3 s and planned a Worker update with a D1 no-op. The marker survived the update and rollback. An owner-authenticated fixture POST and live cross-preview isolation remain untested.
+- Used the Cloudflare deployments API to route 100% of traffic from version 2 (dummy) back to version 1 (deterministic). Alchemy still planned no changes for dummy. The script settings endpoint also reported dummy. Inspecting the active deployment and its version bindings distinguished them. The verify command passed for deterministic and correctly failed for dummy. It also checks the bound D1 ID and assets. This is evidence of missed routing drift in this scenario.
+- Destroy removed both resources in 7.0 s. Repeated destroy planned no deletes. For a separate interruption test, sent SIGTERM to the apply process group immediately after Fixture reported created. A new process found zero Workers and one database, planned Fixture noop and Site create, and passed verification in 32.4 s. Final destroy left zero of each. No shared state backend was created.
+- Four local spike tests, both Playwright tests, typecheck and lint passed. Independent runners without shared disk, CI service authentication, close-event teardown and billing remain unverified. Resource counts were within published Free allowances. No paid features were enabled.
