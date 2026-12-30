@@ -64,17 +64,11 @@ Leave both unset for normal foundation work. For #3, add `OPENAI_API_KEY` as a W
 
 ## Reproduce the Emulate experiment
 
-From the repository root on Node 26.15, install the probe dependencies separately. Installation needs registry access. The probe uses a dummy key and restricts SDK requests to the loopback Responses endpoint with redirects disabled.
+The probe runs separately from `pnpm test` and uses the locked development dependencies. It uses a dummy key and restricts SDK requests to the loopback Responses endpoint with redirects disabled.
 
 ```sh
-probe_dir=$(mktemp -d)
-cp scripts/emulate-probe.mjs "$probe_dir/"
-(
-  cd "$probe_dir" || exit 1
-  npm init -y >/dev/null
-  npm install --ignore-scripts --no-audit --no-fund emulate@0.15.0 @emulators/ai@0.15.0 ai@7.1.15 @ai-sdk/openai@4.0.141 zod@4.6.7
-  node emulate-probe.mjs
-)
+pnpm install --frozen-lockfile
+pnpm run probe:emulate
 ```
 
 A successful run exits silently with status 0. With retries disabled, two identical requests returned the scripted explanation. A numeric explanation produced `AI_NoObjectGeneratedError`, a rate-limit rule surfaced HTTP 429, and an 800 ms first-byte delay exceeded the 100 ms deadline with `TimeoutError`. All four cases worked with [Emulate](https://github.com/vercel-labs/emulate) rules alone. Unscripted output can satisfy the requested schema, so keep the explicit malformed fixture. The probe checks SDK behavior with a small Zod schema. It does not verify live model behavior, credentials, or the #3 adapter. Keep the Effect tests independent of HTTP.

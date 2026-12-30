@@ -6,5 +6,7 @@ overrides:
   vitest: '5.1.2'
 
 allowBuilds:
+  ai: false
+  skills: false
   esbuild: true
   workerd: true

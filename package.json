@@ -13,6 +13,7 @@
     "lint": "vp lint",
     "test": "pnpm run test:unit && node --test deployment/*.test.mjs && playwright test",
     "test:unit": "node --test src/lib/server/*.test.ts",
+    "probe:emulate": "node scripts/emulate-probe.mjs",
     "build": "node deployment/worker.mjs build",
     "preview": "node deployment/worker.mjs preview",
     "check:worker": "node deployment/worker.mjs check",
@@ -24,21 +25,26 @@
     "effect": "4.1.2"
   },
   "devDependencies": {
+    "@ai-sdk/openai": "4.0.141",
     "@alchemy.run/cloudflare": "2.0.0-beta.85",
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.85",
     "@effect/platform-node": "4.1.2",
+    "@emulators/ai": "0.15.0",
     "@opentelemetry/api": "1.10.0",
     "@playwright/test": "1.65.2",
     "@stylexjs/unplugin": "0.19.2",
     "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "7.0.0",
     "@types/node": "22.20.7",
+    "ai": "7.1.15",
     "alchemy": "2.0.0-beta.85",
+    "emulate": "0.15.0",
     "miniflare": "5.20261201.0-beta",
     "svelte": "5.57.1",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
-    "vite-plus": "1.9.0"
+    "vite-plus": "1.9.0",
+    "zod": "4.6.7"
   }
 }
