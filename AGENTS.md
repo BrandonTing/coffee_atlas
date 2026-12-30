@@ -11,9 +11,11 @@ Coffee Atlas is an **AI-native, mobile-first coffee learning companion**. Its fi
 1. Discover a new bean from a packaging photo or natural-language description.
 2. Learn about its origin, processing, roast, and uncertainty; get an **editable, explained** AI recipe.
 3. Brew, describe actual parameters and tasting feedback, and discuss plausible adjustments.
-4. **On explicit Save:** generate a structured record **draft** from the conversation.
-5. Review/correct the draft, then **explicitly confirm** to persist the related records.
-6. Continue learning from confirmed history and optional active Brew Journeys.
+4. Automatically retain the Bean Conversation, photos and recipe revisions across visits. Multiple attempts can share one conversation.
+5. Prompt for explicit bean confirmation without blocking recommendations or brewing. Pending entries stay visible in My Coffee and off Atlas.
+6. On 收藏配方, draft the selected recipe and relevant observations for review. Confirm explicitly before creating a favorite. Bean confirmation is independent.
+
+See the [Brew Lab brief](docs/brew-lab.md) and [ADR 0006](docs/adr/0006-bean-conversation-history.md).
 
 Keep user observations separate from AI hypotheses, label facts separate from inference, and planned recipes separate from actual brews. Unknown data stays unknown. Never invent farm coordinates, shop addresses, sensory measurements, or causal certainty. Confirmed structured records, not raw chat transcripts, are the source of truth for saved facts.
 
@@ -126,7 +128,8 @@ User-visible behavior added:
 
 - **#2 Foundation:** verify SvelteKit/Effect versions, scaffold the app, establish a minimal trusted AI-provider boundary; optional XState/Effect spike only.
 - **#3 Discover:** picture or text → AI bean explanation → editable suggested recipe (no prior collection entry required).
-- **#4 Brew/Reflect/Save:** continue AI conversation → capture actuals and taste → draft on Save → user review/correction → confirmed structured persistence.
-- **#5 onward:** active/historical Brew Journeys, comparisons, origin map, and deeper multi-session recommendations.
+- **#4 Brew & Reflect:** resume history, confirm beans, compare attempts in conversation and review favorites.
+- **#5 My Coffee:** search beans and conversations. **#7 Atlas:** explore confirmed origins at supported precision.
+- **#9 and #22:** historical reasoning and authorized read-only MCP access. Defer dedicated comparison (#6) and advanced Journey management.
 
 These issues remain **feature-first** regardless of development mode. The Learning Gate is an implementation practice, not a replacement for acceptance criteria.
