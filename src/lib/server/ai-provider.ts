@@ -1,8 +1,17 @@
 import { Context, Effect, Schema } from 'effect';
 
-export type Turn = { readonly message: string; readonly explanation: string };
+const message = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(2000));
+const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
+const turn = Schema.Struct({ message, explanation });
+export type Turn = typeof turn.Type;
+
+export const submission = Schema.Struct({
+	message,
+	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
+});
+
 export const BeanExplanation = Schema.Struct({
-	explanation: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000)),
+	explanation,
 	provenance: Schema.Literal('ai-hypothesis')
 });
 
@@ -14,7 +23,11 @@ export class AIProvider extends Context.Service<
 			history?: readonly Turn[]
 		) => Effect.Effect<
 			typeof BeanExplanation.Type,
-			{ readonly _tag: 'InvalidAIResponse' } | { readonly _tag: 'AIProviderUnavailable' } | { readonly _tag: 'RateLimited' } | { readonly _tag: 'TimedOut' } | { readonly _tag: 'ProviderNotConfigured' }
+			{ readonly _tag: 'InvalidAIResponse' }
+			| { readonly _tag: 'AIProviderUnavailable' }
+			| { readonly _tag: 'RateLimited' }
+			| { readonly _tag: 'TimedOut' }
+			| { readonly _tag: 'ProviderNotConfigured' }
 		>;
 	}
 >()('coffee-atlas/AIProvider') {}

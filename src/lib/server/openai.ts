@@ -32,6 +32,7 @@ export function openAIProvider(env: ProviderEnv, timeoutMs = 30000) {
 				baseURL: origin + '/v1',
 				fetch(url, init) {
 					if (String(url) !== origin + '/v1/responses') throw Error('Unexpected endpoint');
+					// Workers on our compatibility date support manual redirects, but not redirect mode error.
 					return fetch(url, { ...init, redirect: 'manual' });
 				}
 			});
@@ -39,6 +40,7 @@ export function openAIProvider(env: ProviderEnv, timeoutMs = 30000) {
 			const result = yield* Effect.tryPromise({
 				try: () => generateText({
 					model: openai.responses(model), system, prompt: JSON.stringify({ history, message }),
+					providerOptions: { openai: { store: false } },
 					output: Output.object({ schema: z.object({ explanation: z.string() }) }),
 					maxRetries: 0, abortSignal: signal
 				}),

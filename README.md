@@ -41,7 +41,7 @@ Run `pnpm build` to generate the Alchemy SvelteKit Worker. `pnpm run preview` bu
 
 Use a trusted, reviewed checkout and one maintainer machine. No deployment runs on merge. The stack in [alchemy.run.ts](alchemy.run.ts) targets the production Worker `coffee-atlas` with static assets. It expects an existing account-wide Access application covering all Workers with a single allow rule for the owner. Keep version URLs disabled. The guard intentionally stops if it sees additional applications or policies. Review the protection model before sharing the account.
 
-1. Check available Workers Free quotas. Use a token scoped to this account with Workers Scripts Edit and Access Apps and Policies Read. Store `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` `ATLAS_ACCESS_EMAIL`, `OPENAI_API_KEY` and `OPENAI_MODEL` in a private file outside the checkout. Set `ATLAS_ENV` to its absolute path. Keep credentials out of build output, Git and CI logs.
+1. Check available Workers Free quotas. Use a token scoped to this account with Workers Scripts Edit and Access Apps and Policies Read. Store `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `ATLAS_ACCESS_EMAIL`, `OPENAI_API_KEY` and `OPENAI_MODEL` in a private file outside the checkout. Set `ATLAS_ENV` to its absolute path. Keep credentials out of build output, Git and CI logs.
 2. Run the local checks above. Record the current active Worker version and commit, if any. Run `pnpm run deploy:plan --env-file "$ATLAS_ENV"` and inspect the plan. Expect only Site. Stop on an unexpected replacement, deletion, account, auth profile or resource. Confirm that Alchemy uses environment credentials.
 3. To release, run `pnpm run deploy --env-file "$ATLAS_ENV"`. Confirm the plan interactively. Check that anonymous requests to the root and stylesheet redirect to Cloudflare Access, then sign in on a phone and verify the styled home page and navigation. Check the active version and traffic allocation in Workers & Pages.
 4. For rollback, select the previous known-good version under Deployments and roll back. Repeat the checks. A rollback changes traffic independently of local state. Reconcile with a reviewed commit and verify the active version again before the next release.
@@ -50,7 +50,7 @@ Keep an encrypted backup of `.alchemy/state` after each release. Serialize relea
 
 ## AI Provider
 
-Discover sends each submitted message and up to 12 recent exchanges to a server action. The page keeps the conversation until navigation or reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
+Discover sends each submitted message, the initial exchange and up to 11 subsequent recent exchanges to a server action. The page keeps the conversation until navigation or reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
 
 For live requests, the Alchemy stack binds `OPENAI_API_KEY` as a Worker secret and `OPENAI_MODEL` as a runtime variable. Local Vite development reads the same two private variables from an ignored `.env.local`. Choose a model supporting structured output on the Responses API. Submitting with live credentials can incur charges. Leave these variables unset for offline work.
 

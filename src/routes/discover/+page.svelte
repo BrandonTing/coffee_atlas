@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { SubmitFunction } from './$types';
 	import { enhance } from '$app/forms';
 	import type { Turn } from '../../lib/server/ai-provider';
 	import { resolve } from '$app/paths';
@@ -6,6 +7,7 @@
 	import highlands from './highlands.png';
 
 	let turns = $state<Turn[]>([]);
+	const history = $derived(turns.length <= 12 ? turns : [turns[0], ...turns.slice(-11)]);
 	let draft = $state('');
 	let pending = $state(false);
 	let error = $state('');
@@ -16,7 +18,6 @@
 		? `1:${Number((water / dose).toFixed(1))}`
 		: undefined);
 
-	import type { SubmitFunction } from './$types';
 	const submit: SubmitFunction = ({ cancel }) => {
 		if (pending) return cancel();
 		pending = true;
@@ -81,7 +82,7 @@
 			borderStyle: 'solid',
 			borderColor: '#847050',
 			backgroundColor: '#fff5dc',
-			color: 'inherit',
+			color: '#2a2922',
 			fontSize: '1rem'
 		},
 		ratio: { display: 'block', color: '#344f3a', fontFamily: 'monospace', fontWeight: 700, marginBlockStart: '0.75rem' },
@@ -90,15 +91,15 @@
 </script>
 
 <svelte:head>
-	<title>Discover a bean · Coffee Atlas</title>
+	<title>探索咖啡豆 · Coffee Atlas</title>
 </svelte:head>
 
-<a href={resolve('/')}>Back to Coffee Atlas</a>
+<a href={resolve('/')}>回到 Coffee Atlas</a>
 <figure {...stylex.attrs(styles.hero)}>
 	<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.image)} />
 	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
-<h1 {...stylex.attrs(styles.title)}>Discover a bean</h1>
+<h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
 <section lang="zh-TW" aria-label="咖啡豆對話">
 	<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
 	<div aria-live="polite">
@@ -112,7 +113,7 @@
 		{/each}
 	</div>
 	<form method="POST" use:enhance={submit}>
-		<input type="hidden" name="history" value={JSON.stringify(turns.slice(-12))} />
+		<input type="hidden" name="history" value={JSON.stringify(history)} />
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
 			<textarea {...stylex.attrs(styles.input)} name="message" rows="3" required maxlength="2000"
@@ -125,22 +126,22 @@
 		</button>
 	</form>
 </section>
-<section {...stylex.attrs(styles.recipe)} aria-labelledby="recipe-title">
+<section {...stylex.attrs(styles.recipe)} lang="zh-TW" aria-labelledby="recipe-title">
 	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>手動試算 · 範例</h2>
 	<div {...stylex.attrs(styles.fields)}>
 		<label {...stylex.attrs(styles.label)}>
-			Dose (g)
+			粉量 (g)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" step="0.1" bind:value={dose} />
 		</label>
 		<label {...stylex.attrs(styles.label)}>
-			Water (g)
+			水量 (g)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" step="1" bind:value={water} />
 		</label>
 		<label {...stylex.attrs(styles.label)}>
-			Temp. (°C)
+			水溫 (°C)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" max="100" step="1" value="92" />
 		</label>
 	</div>
-	<output {...stylex.attrs(styles.ratio)}>{ratio ? `Ratio ${ratio}` : 'Enter a positive dose and water amount'}</output>
-	<p {...stylex.attrs(styles.tip)}><strong>試喝小提示</strong> 先從 1:16 開始試喝，下次只改一個變因。</p>
+	<output {...stylex.attrs(styles.ratio)}>{ratio ? `粉水比 ${ratio}` : '請輸入大於零的粉量與水量'}</output>
+	<p {...stylex.attrs(styles.tip)}><strong>試喝小提示</strong> 先從 1:16 開始試喝，下次只改一個變因，比較容易看出是什麼影響了風味。</p>
 </section>

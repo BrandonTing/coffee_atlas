@@ -5,6 +5,7 @@ test('one mobile conversation preserves label context across two submissions', a
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
 	const send = page.getByRole('button', { name: '送出' });
 	await composer.fill('SL34 · honey and black tea');
+	await expect(composer).toHaveCSS('color', 'rgb(42, 41, 34)');
 	await send.tap();
 	await expect(page.getByText('標示有 honey and black tea。')).toBeVisible();
 	await composer.fill('我偏好柑橘，怎麼喝？');
@@ -15,7 +16,11 @@ test('one mobile conversation preserves label context across two submissions', a
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('rate limit preserves the draft and manual inputs until a successful retry', async ({ page }) => {
+test('rate limit preserves the draft and manual inputs until a successful retry', async ({ page, request }) => {
+	const reset = await request.post(`http://127.0.0.1:${process.env.EMULATE_PORT}/_ai/reset`, {
+		maxRedirects: 0
+	});
+	expect(reset.ok()).toBe(true);
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
 	await composer.fill('水洗豆');
@@ -23,11 +28,11 @@ test('rate limit preserves the draft and manual inputs until a successful retry'
 	await expect(page.getByRole('alert')).toContainText('請稍後重試');
 	await expect(page.getByText('private provider details')).toHaveCount(0);
 	await expect(composer).toHaveValue('水洗豆');
-	await page.getByRole('spinbutton', { name: 'Dose (g)' }).fill('16');
-	await expect(page.getByText('Ratio 1:15')).toBeVisible();
+	await page.getByRole('spinbutton', { name: '粉量 (g)' }).fill('16');
+	await expect(page.getByText('粉水比 1:15')).toBeVisible();
 	await page.getByRole('button', { name: '重試' }).tap();
 	await expect(page.getByText('水洗豆可能喝起來比較清爽。')).toBeVisible();
 	await expect(page.getByRole('article')).toHaveCount(1);
-	await expect(page.getByText('Ratio 1:15')).toBeVisible();
+	await expect(page.getByText('粉水比 1:15')).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });

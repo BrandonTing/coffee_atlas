@@ -54,6 +54,7 @@ if (command !== 'build') {
 		}
 	} else {
 		console.log('Ready on ' + (await worker.ready));
+		if (emulator) console.log('Emulate port ' + new URL(emulator.origin).port);
 		for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => Promise.all([worker.dispose(), emulator?.close()]));
 	}
 }

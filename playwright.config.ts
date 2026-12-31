@@ -8,7 +8,7 @@ export default defineConfig({
 	},
 	webServer: {
 		command: 'node deployment/worker.mjs test --ip 127.0.0.1 --port 4173',
-		wait: { stdout: /Ready on http/ },
+		wait: { stdout: /Emulate port (?<emulate_port>\d+)/ },
 		timeout: 60_000
 	}
 });
