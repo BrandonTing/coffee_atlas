@@ -1,9 +1,38 @@
+import { isHttpError } from '@sveltejs/kit';
 import type { Turn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
 
+type SubmissionError =
+	| { type: 'network' }
+	| { type: 'http'; status: number }
+	| { type: 'unexpected' };
+
+function classifyFailure(cause: unknown): SubmissionError {
+	if (isHttpError(cause)) return { type: 'http', status: cause.status };
+	// A TypeError alone doesn't prove that the connection dropped.
+	if (cause instanceof TypeError && !navigator.onLine) return { type: 'network' };
+	return { type: 'unexpected' };
+}
+
+function recoveryMessage(error: SubmissionError) {
+	if (error.type === 'network') return '連線中斷，請檢查網路後重試。';
+	if (error.type === 'unexpected') return '發生未預期的錯誤，請再試一次。';
+	switch (error.status) {
+		case 401:
+		case 403:
+			return '無法驗證這次請求，請確認存取權限後重試。';
+		case 429:
+			return '請求過於頻繁，請稍後重試。';
+		case 503:
+			return '服務暫時無法使用，請稍後重試。';
+		default:
+			return '請求失敗，請再試一次。';
+	}
+}
+
 export class Discovery {
 	turns = $state<Turn[]>([]);
-	#networkError = $state(false);
+	#submissionError = $state<SubmissionError>();
 
 	// Keep the original bean description alongside the most recent exchanges.
 	#history = $derived(
@@ -16,7 +45,7 @@ export class Discovery {
 
 	error = $derived.by(() => {
 		if (this.pending) return '';
-		if (this.#networkError) return '連線中斷，請再試一次。';
+		if (this.#submissionError) return recoveryMessage(this.#submissionError);
 		if (discover.fields.allIssues()?.length) return '請確認對話內容，並輸入 1 到 2000 字。';
 		const result = discover.result;
 		return result && 'error' in result ? result.error : '';
@@ -24,11 +53,11 @@ export class Discovery {
 
 	form = discover.enhance(async (form) => {
 		if (form.pending > 1) return;
-		this.#networkError = false;
+		this.#submissionError = undefined;
 		try {
 			if (!(await form.submit())) return;
-		} catch {
-			this.#networkError = true;
+		} catch (cause) {
+			this.#submissionError = classifyFailure(cause);
 			return;
 		}
 		if (form.result && 'turn' in form.result) {

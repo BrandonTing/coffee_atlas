@@ -61,7 +61,7 @@ test('a network failure preserves the draft and retry adds only one turn', async
 	await expect(page.getByRole('button', { name: '送出' })).toBeEnabled();
 	await page.context().setOffline(true);
 	await page.getByRole('button', { name: '送出' }).tap();
-	await expect(page.getByRole('alert')).toContainText('連線中斷');
+	await expect(page.getByRole('alert')).toHaveText('連線中斷，請檢查網路後重試。');
 	await expect(composer).toHaveValue(label);
 	await expect(page.getByRole('article')).toHaveCount(0);
 	await page.context().setOffline(false);
@@ -69,4 +69,31 @@ test('a network failure preserves the draft and retry adds only one turn', async
 	await expect(page.getByRole('article')).toHaveCount(1);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await expect(composer).toHaveValue('');
+});
+
+test('submission failures show safe recovery messages and preserve the draft', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
+	await composer.fill('SL34 · honey and black tea');
+	const button = page.getByRole('button');
+	await expect(button).toBeEnabled();
+	for (const [status, message] of [
+		[401, '無法驗證這次請求，請確認存取權限後重試。'],
+		[403, '無法驗證這次請求，請確認存取權限後重試。'],
+		[429, '請求過於頻繁，請稍後重試。'],
+		[503, '服務暫時無法使用，請稍後重試。'],
+		[418, '請求失敗，請再試一次。'],
+		[200, '發生未預期的錯誤，請再試一次。']
+	] as const) {
+		await page.route('**/remote/**', route => route.fulfill({
+			status, contentType: 'text/plain', body: 'private server details'
+		}), { times: 1 });
+		await button.tap();
+		await expect(page.getByRole('alert')).toHaveText(message);
+		await expect(composer).toHaveValue('SL34 · honey and black tea');
+		await expect(page.getByRole('article')).toHaveCount(0);
+	}
+	await button.tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await expect(page.getByRole('alert')).toHaveCount(0);
 });
