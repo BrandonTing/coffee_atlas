@@ -107,7 +107,7 @@ test('Responses API requests strict structured output with explicit nullable bea
 test('the adapter sends the selected plan, edits and brewing preferences together', async (t) => {
 	const { recipe } = await Effect.runPromise(provider.explainBean('SL34，包裝寫 honey and black tea'));
 	const brewing = {
-		previous: recipe, current: { ...recipe, dose: 18 }, revise: true,
+		previous: recipe, current: { ...recipe, dose: 18 }, revise: true, fixed: { fields: ['dose'], stages: [] },
 		preferences: { dose: 15, iced: false, dripper: 'V60', flavor: '茶香' }
 	};
 	const send = globalThis.fetch;

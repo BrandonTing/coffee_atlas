@@ -1,5 +1,4 @@
 import { tick } from 'svelte';
-import { revisionMessage } from '../../lib/recipe';
 import { RecipeDraft } from './recipe.svelte';
 import { isHttpError } from '@sveltejs/kit';
 import type { DiscoveryTurn } from '../../lib/server/ai-provider';
@@ -53,13 +52,16 @@ export class Discovery {
 			.map(({ message, explanation }) => ({ message, explanation }));
 	});
 	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+	revising = $state(false);
 	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify({
-		...this.recipe.context, revise: discover.fields.message.value() === revisionMessage
+		...this.recipe.context, revise: this.revising
 	})));
-	composing = $derived(!!discover.fields.message.value() && discover.fields.message.value() !== revisionMessage);
+	composing = $derived(!!discover.fields.message.value() && !this.revising);
 	async revise() {
 		if (this.pending || this.composing || this.recipe.issue) return;
-		discover.fields.message.set(revisionMessage);
+		this.revising = true;
+		this.recipe.edited = true;
+		discover.fields.message.set('請依照我的修改重新調整配方。');
 		await tick();
 		discover.element?.requestSubmit();
 	}
@@ -88,6 +90,7 @@ export class Discovery {
 		if (form.result && 'turn' in form.result) {
 			this.turns.push(form.result.turn);
 			if (form.result.turn.recipe) this.recipe.apply(form.result.turn.recipe);
+			this.revising = false;
 			form.fields.message.set('');
 		}
 	});

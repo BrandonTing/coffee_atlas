@@ -59,11 +59,14 @@ test('batch edits survive failure, then chat revises the same plan', async ({ pa
 	await submit.tap();
 	await expect(editor.getByLabel('配方思路')).toHaveValue(/288/);
 	await expect(editor.getByLabel('熱水量 (g)')).toHaveValue('280');
+	await expect(editor).toContainText('固定參數：粉量');
 	await editor.getByText('收合配方').tap();
 	await ask(page, '改成冰沖');
 	await page.getByRole('button', { name: /目前配方.*冰沖/ }).tap();
 	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('18');
 	await expect(editor.getByLabel('冰量 (g)')).toHaveValue('100');
+	await editor.getByRole('button', { name: '解除固定' }).tap();
+	await expect(editor.getByText(/固定參數/)).toHaveCount(0);
 });
 
 test('explicit device defaults and provisional grinder adjustments', async ({ page }) => {
@@ -86,4 +89,17 @@ test('explicit device defaults and provisional grinder adjustments', async ({ pa
 	await editor.getByText('細一格').tap();
 	await editor.getByText('細一格').tap();
 	await expect(editor.getByLabel('研磨度')).toHaveValue('2圈 + 4數字 + 1小格');
+});
+
+test('removing a pour keeps edits attached to the remaining pour', async ({ page }) => {
+	await page.goto('/discover');
+	await ask(page, label);
+	await page.getByRole('button', { name: /目前配方/ }).tap();
+	const editor = page.getByRole('dialog');
+	await editor.getByLabel('擾動方式').last().fill('改用中心注水');
+	await editor.getByText('移除第 1 段').tap();
+	await editor.getByText('請 AI 調整配方').tap();
+	await expect(editor.getByLabel('配方思路')).toHaveValue(/保留中心注水/);
+	await expect(editor.getByLabel('擾動方式').last()).toHaveValue('改用中心注水');
+	await expect(editor.getByLabel('範圍').last()).toHaveValue('70');
 });

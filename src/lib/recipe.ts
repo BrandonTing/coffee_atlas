@@ -1,4 +1,4 @@
-import type { recipeFields } from './server/ai-provider.ts';
+import type { Brewing, recipeFields } from './server/ai-provider.ts';
 
 export type Plan = typeof recipeFields.Type;
 
@@ -28,20 +28,16 @@ export const equipment = {
 	stepsPerNumber: 3, stepsPerTurn: null, verified: false
 } as const;
 
-export const revisionMessage = '請依照我的修改重新調整配方。';
+export const ranges = [50, 70, 80, 95] as const;
+export const levels = ['A', 'B', 'C', 'D'] as const;
+export const recipeKeys = ['dose', 'water', 'ice', 'temperature', 'grind', 'bloomSeconds', 'minSeconds', 'maxSeconds', 'pours'] as const;
+export const stageKeys = ['target', 'agitation', 'range', 'level'] as const;
 
-export function respectsEdits(previous: Plan, current: Plan, next: Plan) {
-	for (const key of ['dose', 'water', 'ice', 'temperature', 'grind', 'bloomSeconds', 'minSeconds', 'maxSeconds'] as const) {
-		if (previous[key] !== current[key] && current[key] !== next[key]) return false;
+export function respectsEdits(current: Plan, next: Plan, fixed: Brewing['fixed']) {
+	for (const key of fixed.fields) {
+		if (key === 'pours' ? current.stages.length !== next.stages.length : current[key] !== next[key])
+			return false;
 	}
-	if (previous.stages.length !== current.stages.length && current.stages.length !== next.stages.length)
-		return false;
-	return current.stages.every((stage, i) => {
-		const before = previous.stages[i];
-		return (['target', 'agitation', 'range', 'level'] as const).every(key => {
-			// The final target follows the water input automatically.
-			if (key === 'target' && i === current.stages.length - 1) return true;
-			return before?.[key] === stage[key] || stage[key] === next.stages[i]?.[key];
-		});
-	});
+	return fixed.stages.every((keys, i) =>
+		keys.every(key => current.stages[i]?.[key] === next.stages[i]?.[key]));
 }

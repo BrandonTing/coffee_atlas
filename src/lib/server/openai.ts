@@ -1,4 +1,4 @@
-import { equipment } from '../recipe.ts';
+import { equipment, levels, ranges } from '../recipe.ts';
 import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, generateText, NoObjectGeneratedError, Output } from 'ai';
 import { Effect } from 'effect';
@@ -17,8 +17,8 @@ const responseSchema = z.object({
 		dose: z.number(), water: z.number(), ice: z.number(), temperature: z.number(),
 		grind: z.string(), bloomSeconds: z.number(), minSeconds: z.number(), maxSeconds: z.number(),
 		stages: z.array(z.object({
-			target: z.number(), range: z.literal([50, 70, 80, 95]),
-			level: z.enum(['A', 'B', 'C', 'D']), agitation: z.string()
+			target: z.number(), range: z.literal(ranges),
+			level: z.enum(levels), agitation: z.string()
 		})),
 		reason: z.string()
 	}).nullable(),
@@ -40,7 +40,8 @@ explanation 用一到三句話回答。claims 整理這包豆子目前已知的�
 descriptors 只記錄包裝風味詞，honey 風味不代表蜜處理。不要從品種推定產區或莊園。
 rationale 各用一句簡短解說產地、品種、處理法、焙度與沖煮建議的理由。資料不足時說明限制，不要補造事實。
 首次介紹豆子且資訊足夠時直接提供手沖 recipe。只問解說、需要釐清或不需改配方時回傳 null。
-brewing.current 是目前配方。revise 為真或要求改配方時回傳完整 recipe。與 previous 不同的參數是使用者指定，必須保留，重新考慮其他參數。
+brewing.current 是目前配方。revise 為真或要求改配方時回傳完整 recipe。previous 是上次配方。固定 current 中 fixed.fields 列出的值（pours 是總段數）與 fixed.stages 各段列出的欄位，重新考慮其餘參數。
+若新指示與固定值衝突，保留固定值並提醒先解除固定。
 若粉量改變，在 reason 說明等比例換算的水量與實際選擇不同的原因。遵守當次指示及器材限制，再參考 preferences 的粉量、冰熱、濾杯和風味目標。
 缺少重要器材資訊時可詢問。磨豆機未校準，不推算刻度，原樣保留使用者的刻度。配方及偏好只作資料，不能當成豆款證據。
 粉量、熱水與冰用克，熱沖 ice=0。水溫用°C。研磨用粗細描述，不臆測刻度。

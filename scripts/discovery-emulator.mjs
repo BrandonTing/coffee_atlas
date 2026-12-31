@@ -46,6 +46,10 @@ export async function startEmulator() {
 			...revised, water: 180, ice: 100, reason: '保留粉量，以冰快速降溫。',
 			stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 180 }]
 		}),
+		answer('removed-pour', '"stages":[[],["agitation"]]', '保留中心注水。', labelClaims, rationale, {
+			...starter, stages: [starter.stages[0], { ...starter.stages[2], range: 70, agitation: '改用中心注水' }],
+			reason: '保留中心注水，前段稍微擴大範圍，試著均勻浸濕粉層。'
+		}),
 		answer('revised', '"message":"請依照我的修改重新調整配方。"}', '已重新調整。', labelClaims, rationale, revised),
 		answer('invented-farm', '沒有莊園資料', '資料不足。', {
 			variety: labelClaims.variety,

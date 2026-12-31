@@ -136,7 +136,7 @@ test('rejects impossible settings and inconsistent cumulative pours', async () =
 
 test('a revision cannot drop an edited dose or return an empty plan', async () => {
 	const brewing = {
-		previous: proposal, current: { ...proposal, dose: 18 }, revise: true,
+		previous: proposal, current: { ...proposal, dose: 18 }, revise: true, fixed: { fields: ['dose'] as const, stages: [] },
 		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
 	};
 	for (const recipe of [proposal, null]) {
@@ -144,4 +144,21 @@ test('a revision cannot drop an edited dose or return an empty plan', async () =
 		const result = provider.explainBean('請調整配方', [], brewing);
 		assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 	}
+});
+
+test('an accepted 18 g dose stays fixed on the next turn until released', async () => {
+	const accepted = { ...proposal, dose: 18 };
+	const context = {
+		previous: accepted, current: accepted, revise: false,
+		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
+	};
+	const provider = inMemoryProvider({ response: { ...partialBean, recipe: { ...proposal, ice: 50 } } });
+	const result = provider.explainBean('改成冰沖', [], {
+		...context, fixed: { fields: ['dose'], stages: [] }
+	});
+	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+	const released = await Effect.runPromise(provider.explainBean('改用 15 g', [], {
+		...context, fixed: { fields: [], stages: [] }
+	}));
+	assert.equal(released.recipe?.dose, 15);
 });

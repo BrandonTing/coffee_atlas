@@ -1,5 +1,6 @@
+import { preferences } from '../brew-preferences.ts';
 import { Context, Effect, Schema } from 'effect';
-import { recipeIssue, respectsEdits } from '../recipe.ts';
+import { levels, ranges, recipeIssue, recipeKeys, respectsEdits, stageKeys } from '../recipe.ts';
 
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
@@ -17,8 +18,8 @@ const claim = Schema.Struct({
 });
 
 const stage = Schema.Struct({
-	target: Schema.Number, range: Schema.Literals([50, 70, 80, 95]),
-	level: Schema.Literals(['A', 'B', 'C', 'D']), agitation: detail
+	target: Schema.Number, range: Schema.Literals(ranges),
+	level: Schema.Literals(levels), agitation: detail
 });
 export const recipeFields = Schema.Struct({
 	dose: Schema.Number, water: Schema.Number, ice: Schema.Number, temperature: Schema.Number,
@@ -28,12 +29,13 @@ export const recipeFields = Schema.Struct({
 
 export const Recipe = recipeFields.check(Schema.makeFilter((value) => !recipeIssue(value)));
 
-const preference = Schema.String.check(Schema.isMaxLength(120));
 const brewing = Schema.Struct({
 	previous: Schema.NullOr(Recipe), current: Schema.NullOr(Recipe), revise: Schema.Boolean,
-	preferences: Schema.Struct({
-		dose: Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
-		iced: Schema.Boolean, dripper: preference, flavor: preference
+	preferences,
+	fixed: Schema.Struct({
+		fields: Schema.Array(Schema.Literals(recipeKeys)).check(Schema.isMaxLength(recipeKeys.length)),
+		stages: Schema.Array(Schema.Array(Schema.Literals(stageKeys)).check(Schema.isMaxLength(stageKeys.length)))
+			.check(Schema.isMaxLength(10))
 	})
 });
 export type Brewing = typeof brewing.Type;
@@ -80,8 +82,8 @@ export function decodeExplanation(response: unknown, message: string, history: r
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
 		Effect.flatMap((answer) => {
 			const next = answer.recipe;
-			if ((brewing?.revise && !next) || (next && brewing?.previous && brewing.current &&
-				!respectsEdits(brewing.previous, brewing.current, next))) {
+			if ((brewing?.revise && !next) || (next && brewing?.current &&
+				!respectsEdits(brewing.current, next, brewing.fixed))) {
 				return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			}
 			// Check quoted wording only. Interpretation and user confirmation are separate.

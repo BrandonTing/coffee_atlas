@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { equipment } from '../../lib/recipe';
+	import { equipment, levels, ranges } from '../../lib/recipe';
 	import type { Discovery } from './discovery.svelte';
 
 	let { discovery }: { discovery: Discovery } = $props();
 	const draft = $derived(discovery.recipe);
 	const plan = $derived(draft.plan);
 	const claims = $derived(discovery.turns.at(-1)?.claims);
-	onMount(() => draft.loadDefaults());
+	onMount(() => { void draft.loadDefaults(); });
+	const names = {
+		dose: '粉量', water: '熱水量', ice: '冰量', temperature: '水溫', grind: '研磨度',
+		bloomSeconds: '悶蒸時間', minSeconds: '最短時間', maxSeconds: '最長時間', pours: '注水段數'
+	};
 
 	let turns = $state<number>();
 	let numbers = $state<number>();
@@ -21,10 +25,10 @@
 		numbers = Math.floor(steps / equipment.stepsPerNumber);
 		clicks = steps % equipment.stepsPerNumber;
 		plan.grind = `${turns}圈 + ${numbers}數字 + ${clicks}小格`;
-		draft.edited = true;
+		draft.pin('grind');
 	}
 	let sheet: HTMLDialogElement;
-	const levels = { A: '粉床快露出', B: '剩四分之一', C: '剩一半', D: '保持高水位' };
+	const levelNames = { A: '粉床快露出', B: '剩四分之一', C: '剩一半', D: '保持高水位' };
 	function ratio(input: number) {
 		return plan.dose > 0 && input > 0 ? '1:' + Number((input / plan.dose).toFixed(2)) : '—';
 	}
@@ -47,20 +51,24 @@
 	</header>
 	{#if claims}
 		<p>{[claims.bean, claims.country, claims.variety, claims.processing, claims.roast]
-			.map(item => item?.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
+			.map(item => item && (item.source === 'label' ? '包裝標示（轉述）' : '你的描述') + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
 	{/if}
 	<fieldset disabled={discovery.pending} oninput={() => draft.edited = true}>
+		{#if draft.fixed.fields.length}
+			<small>固定參數：{draft.fixed.fields.map(key => names[key]).join('、')}{draft.fixed.stages.some(keys => keys.length) ? '、已修改的注水細節' : ''}。如要用對話更改，請先解除固定。</small>
+			<button onclick={() => draft.release()}>解除固定</button>
+		{/if}
 		<label>配方思路<textarea rows="3" maxlength="6000" bind:value={plan.reason}></textarea></label>
 		<div class="grid">
-			<label>粉量 (g)<input type="number" step="0.1" bind:value={plan.dose} /></label>
+			<label>粉量 (g)<input type="number" step="0.1" oninput={() => draft.pin('dose')} bind:value={plan.dose} /></label>
 			<label>熱水量 (g)<input type="number" bind:value={() => plan.water, value => draft.setWater(value)} /></label>
-			<label>冰量 (g)<input type="number" bind:value={plan.ice} /></label>
+			<label>冰量 (g)<input type="number" oninput={() => draft.pin('ice')} bind:value={plan.ice} /></label>
 		</div>
 		<output>熱水粉水比 {ratio(plan.water)} · 總投入比 {ratio(plan.water + plan.ice)}</output>
 		<small>冰量填 0 即為熱沖。投入量不等於實際飲品重量。</small>
 		<div class="grid">
-			<label>水溫 (°C)<input type="number" bind:value={plan.temperature} /></label>
-			<label class="wide">研磨度<input bind:value={plan.grind} maxlength="500" /></label>
+			<label>水溫 (°C)<input type="number" oninput={() => draft.pin('temperature')} bind:value={plan.temperature} /></label>
+			<label class="wide">研磨度<input oninput={() => draft.pin('grind')} bind:value={plan.grind} maxlength="500" /></label>
 		</div>
 		<details>
 			<summary>1Zpresso 刻度試算</summary>
@@ -85,30 +93,30 @@
 			<div class="stage">
 				<div class="grid">
 					<label>{i ? `第 ${i} 段` : '悶蒸'}累計 (g)
-						<input type="number" readonly={last} bind:value={stage.target} />
+						<input type="number" readonly={last} oninput={() => draft.pinStage(i, 'target')} bind:value={stage.target} />
 					</label>
-					<label>範圍<select bind:value={stage.range}>
-						{#each [50, 70, 80, 95] as range}<option value={range}>{range}%</option>{/each}
+					<label>範圍<select oninput={() => draft.pinStage(i, 'range')} bind:value={stage.range}>
+						{#each ranges as range}<option value={range}>{range}%</option>{/each}
 					</select></label>
 					{#if i === 0}
-						<label>悶蒸秒數<input type="number" bind:value={plan.bloomSeconds} /></label>
+						<label>悶蒸秒數<input type="number" oninput={() => draft.pin('bloomSeconds')} bind:value={plan.bloomSeconds} /></label>
 					{:else}
-						<label>起始水位<select bind:value={stage.level}>
-							{#each Object.entries(levels) as [code, name]}<option value={code}>{code} {name}</option>{/each}
+						<label>起始水位<select oninput={() => draft.pinStage(i, 'level')} bind:value={stage.level}>
+							{#each levels as code}<option value={code}>{code} {levelNames[code]}</option>{/each}
 						</select></label>
 					{/if}
 				</div>
-				<label>擾動方式<input bind:value={stage.agitation} maxlength="500" /></label>
+				<label>擾動方式<input oninput={() => draft.pinStage(i, 'agitation')} bind:value={stage.agitation} maxlength="500" /></label>
 				{#if i && !last}
-					<button onclick={() => { plan.stages.splice(i, 1); draft.edited = true; }}>移除第 {i} 段</button>
+					<button onclick={() => draft.removePour(i)}>移除第 {i} 段</button>
 				{/if}
 			</div>
 		{/each}
 		<button disabled={plan.stages.length >= 10} onclick={() => draft.addPour()}>＋ 增加一段注水</button>
 		<h3>預計滴完時間</h3>
 		<div class="grid">
-			<label>最短 (秒)<input type="number" bind:value={plan.minSeconds} /></label>
-			<label>最長 (秒)<input type="number" bind:value={plan.maxSeconds} /></label>
+			<label>最短 (秒)<input type="number" oninput={() => draft.pin('minSeconds')} bind:value={plan.minSeconds} /></label>
+			<label>最長 (秒)<input type="number" oninput={() => draft.pin('maxSeconds')} bind:value={plan.maxSeconds} /></label>
 		</div>
 	</fieldset>
 	{#if draft.issue}<p role="alert">{draft.issue}</p>{/if}

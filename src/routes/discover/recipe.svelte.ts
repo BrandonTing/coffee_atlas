@@ -1,4 +1,5 @@
-import { recipeIssue, type Plan } from '../../lib/recipe';
+import type { Brewing } from '../../lib/server/ai-provider';
+import { recipeIssue, type Plan, type recipeKeys, type stageKeys } from '../../lib/recipe';
 
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 type Draft = Mutable<Plan>;
@@ -26,7 +27,9 @@ export class RecipeDraft {
 	plan = $state(manual());
 	proposed = $state(false);
 	edited = $state(false);
+	fixed = $state<Mutable<Brewing['fixed']>>({ fields: [], stages: [] });
 	context = $derived({
+		fixed: this.fixed,
 		preferences: this.preferences,
 		current: this.proposed || this.edited ? {
 			...this.plan,
@@ -37,14 +40,13 @@ export class RecipeDraft {
 		previous: this.proposed || this.edited ? this.previous : null
 	});
 
-	loadDefaults() {
+	async loadDefaults() {
 		try {
 			const raw = localStorage.getItem(storageKey);
 			if (!raw) return;
-			const { dose, iced, dripper, flavor } = JSON.parse(raw);
-			if (!Number.isFinite(dose) || dose < 1 || dose > 100 || typeof iced !== 'boolean' ||
-				typeof dripper !== 'string' || dripper.length > 120 ||
-				typeof flavor !== 'string' || flavor.length > 120) return;
+			const { readDefaults } = await import('../../lib/brew-preferences');
+			if (this.edited || this.proposed) return;
+			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
 			this.previous = manual(dose, iced);
 			this.plan = manual(dose, iced);
@@ -72,7 +74,30 @@ export class RecipeDraft {
 		this.edited = false;
 	}
 
+	pin(key: typeof recipeKeys[number]) {
+		if (!this.fixed.fields.includes(key)) this.fixed.fields.push(key);
+		this.edited = true;
+	}
+
+	pinStage(index: number, key: typeof stageKeys[number]) {
+		while (this.fixed.stages.length <= index) this.fixed.stages.push([]);
+		const keys = this.fixed.stages[index];
+		if (!keys.includes(key)) keys.push(key);
+		this.pin('pours');
+	}
+
+	release() {
+		this.fixed = { fields: [], stages: [] };
+	}
+
+	removePour(index: number) {
+		this.plan.stages.splice(index, 1);
+		this.fixed.stages.splice(index, 1);
+		this.pin('pours');
+	}
+
 	setWater(water: number) {
+		this.pin('water');
 		this.plan.water = water;
 		this.plan.stages[this.plan.stages.length - 1].target = water;
 	}
@@ -81,7 +106,8 @@ export class RecipeDraft {
 		const stages = this.plan.stages;
 		const last = stages[stages.length - 1];
 		const target = Math.floor((stages[stages.length - 2].target + last.target) / 2);
+		this.fixed.stages.splice(stages.length - 1, 0, []);
 		stages.splice(-1, 0, { ...last, target });
-		this.edited = true;
+		this.pin('pours');
 	}
 }

@@ -82,7 +82,7 @@
 			咖啡豆描述或問題
 			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
 				placeholder={discovery.turns.length ? '想再問點什麼？也可以直接更正豆子資訊。' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
-				readonly={discovery.pending}></textarea>
+				oninput={() => discovery.revising = false} readonly={discovery.pending}></textarea>
 		</label>
 		{#if discovery.recipe.issue}<p role="alert">請先修正目前配方。{discovery.recipe.issue}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
