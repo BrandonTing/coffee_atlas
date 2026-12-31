@@ -21,6 +21,9 @@ function answer(id, textContains, explanation, claims = [], notes = rationale) {
 
 export async function startEmulator() {
 	const rules = [
+		answer('invented-farm', '沒有莊園資料', '資料不足。', [
+			{ field: 'farm', source: 'label', value: 'Autumn Ridge' }
+		]),
 		{ id: 'retry', times: 1, match: { textContains: '水洗豆' }, error: { status: 429, message: 'private provider details' } },
 		answer('recovered', '水洗豆', '水洗豆可能喝起來比較清爽。',
 			[{ field: 'processing', source: 'user', value: '水洗' }],
@@ -41,6 +44,9 @@ export async function startEmulator() {
 			variety: 'SL28 的品種資訊可以作為比較的起點。',
 			roast: '淺焙可能保留較鮮明的酸質。'
 		}),
+		answer('after-correction', '更正，品種是 SL28，焙度是淺焙', '更正後的品種是 SL28。', [
+			{ field: 'variety', source: 'user', value: 'SL28' }
+		], { ...rationale, variety: '你提到的是 SL28。', roast: '你提到的是淺焙。' }),
 		answer('follow-up', JSON.stringify({
 			history: [{ message: 'SL34，包裝寫 honey and black tea', explanation: '標示有 honey and black tea。' }],
 			message: '我偏好柑橘，怎麼喝？'

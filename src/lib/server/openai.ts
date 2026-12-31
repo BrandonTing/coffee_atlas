@@ -2,7 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, generateText, NoObjectGeneratedError, Output } from 'ai';
 import { Effect } from 'effect';
 import { z } from 'zod';
-import { AIProvider, claimFields, decodeExplanation } from './ai-provider.ts';
+import { AIProvider, claimFields, claimSources, decodeExplanation } from './ai-provider.ts';
 
 export type ProviderEnv = {
 	OPENAI_MODEL?: string;
@@ -14,7 +14,7 @@ const responseSchema = z.object({
 	explanation: z.string(),
 	claims: z.array(z.object({
 		field: z.enum(claimFields),
-		source: z.enum(['label', 'user']),
+		source: z.enum(claimSources),
 		value: z.string()
 	})),
 	rationale: z.object({

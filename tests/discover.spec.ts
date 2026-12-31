@@ -139,3 +139,17 @@ test('a conversational correction updates the next answer without rewriting the 
 	await expect(latest.getByText('包裝標示（轉述） · honey and black tea')).toBeVisible();
 	await expect(turns.first().getByText('你的描述 · SL34')).toBeVisible();
 });
+
+test('the corrected variety stays in context past twelve exchanges', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox');
+	for (let i = 0; i < 14; i++) {
+		const message = ['SL34，包裝寫 honey and black tea', '更正，品種是 SL28，焙度是淺焙'][i];
+		await composer.fill(message ?? '再說明一下');
+		await page.getByRole('button', { name: '送出' }).tap();
+		await expect(page.getByRole('article')).toHaveCount(i + 1);
+	}
+	const latest = page.getByRole('article').last();
+	await latest.getByText('品種', { exact: true }).tap();
+	await expect(latest.getByText('你的描述 · SL28')).toBeVisible();
+});

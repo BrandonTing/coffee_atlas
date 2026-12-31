@@ -34,11 +34,20 @@ export class Discovery {
 	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();
 
-	// Keep the original bean description alongside the most recent exchanges.
-	#history = $derived(
-		this.turns.length <= 12 ? this.turns : [this.turns[0], ...this.turns.slice(-11)]
-	);
-	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history.map(({ message, explanation }) => ({ message, explanation })))));
+	// Keep the original description and the evidence behind the latest claims.
+	// Fill the remaining slots with recent discussion, in chronological order.
+	#history = $derived.by(() => {
+		const selected = new Set([0]);
+		for (const claim of this.turns.at(-1)?.claims ?? []) {
+			const index = this.turns.findLastIndex((turn) => turn.message.includes(claim.value));
+			if (index >= 0) selected.add(index);
+		}
+		for (let i = this.turns.length - 1; selected.size < 12 && i >= 0; i--) selected.add(i);
+		return this.turns
+			.filter((_, index) => selected.has(index))
+			.map(({ message, explanation }) => ({ message, explanation }));
+	});
+	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
 	messageInput = discover.fields.message.as('text');
 	pending = $derived(discover.pending > 0);
 	canSubmit = $derived(!this.pending && !!discover.fields.message.value()?.trim());

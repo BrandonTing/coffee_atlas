@@ -26,7 +26,7 @@ test('distinguishes provider unavailability from malformed output', async () => 
 
 test('rejects a blank explanation even with valid provenance', async () => {
 	const provider = inMemoryProvider({
-		response: { ...partialBean, explanation: '   ' }
+		response: { ...partialBean, claims: [], explanation: '   ' }
 	});
 	assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('SL34'))), {
 		_tag: 'InvalidAIResponse'
@@ -79,7 +79,7 @@ test('rejects conflicting values for a single field instead of silently choosing
 test('a tasting descriptor alone cannot establish the processing method', async () => {
 	const provider = inMemoryProvider({ response: {
 		...partialBean, claims: [
-			...partialBean.claims,
+			// The model omitted the tasting descriptors.
 			{ field: 'processing', source: 'label', value: 'honey' }
 		]
 	} });
@@ -97,4 +97,12 @@ test('the same wording can be reported separately for processing and tasting', a
 	};
 	const result = inMemoryProvider({ response }).explainBean('包裝寫 process: honey, notes: honey');
 	assert.deepEqual(await Effect.runPromise(result), response);
+});
+
+test('a guess in the same message as a label reference is not a label claim', async () => {
+	const provider = inMemoryProvider({ response: {
+		...partialBean, claims: [{ field: 'country', source: 'label', value: '肯亞' }]
+	} });
+	const result = provider.explainBean('我猜是肯亞，包裝沒寫產地');
+	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 });
