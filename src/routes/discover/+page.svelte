@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Discovery } from './discovery.svelte';
+	import BeanDetails from './BeanDetails.svelte';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
@@ -30,12 +31,12 @@
 			backgroundColor: '#202b24',
 			color: '#ffdc96',
 			padding: '0.25rem 0.5rem',
-			fontFamily: 'monospace',
-			fontWeight: 700,
+			fontFamily: 'var(--font-mono)',
+			fontWeight: 600,
 			fontSize: '0.75rem',
 			textTransform: 'uppercase'
 		},
-		title: { fontFamily: 'Georgia, serif', fontSize: 'clamp(1.75rem, 7vw, 2.5rem)', lineHeight: 1.1, margin: '1rem 0 0.25rem' },
+		title: { fontSize: 'clamp(1.75rem, 7vw, 2.5rem)', lineHeight: 1.1, margin: '1rem 0 0.25rem' },
 		origin: { color: '#eec68b', fontSize: '0.875rem', margin: 0 },
 		description: { fontSize: '0.875rem', margin: '0.625rem 0 1rem' },
 		recipe: {
@@ -47,7 +48,7 @@
 			padding: '0.875rem',
 			boxShadow: '3px 3px #0d1814'
 		},
-		recipeTitle: { margin: '0 0 0.75rem', fontFamily: 'monospace', fontSize: '0.9375rem', letterSpacing: '0.09em', textTransform: 'uppercase' },
+		recipeTitle: { margin: '0 0 0.75rem', fontSize: '1.125rem' },
 		fields: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' },
 		label: { fontSize: '0.75rem', fontWeight: 700 },
 		input: {
@@ -64,7 +65,7 @@
 			color: '#2a2922',
 			fontSize: '1rem'
 		},
-		ratio: { display: 'block', color: '#344f3a', fontFamily: 'monospace', fontWeight: 700, marginBlockStart: '0.75rem' },
+		ratio: { display: 'block', color: '#344f3a', fontFamily: 'var(--font-mono)', fontWeight: 600, marginBlockStart: '0.75rem' },
 		tip: { margin: '0.625rem 0 0', fontSize: '0.8125rem' }
 	});
 </script>
@@ -88,6 +89,7 @@
 				<p>{turn.message}</p>
 				<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
 				<p>{turn.explanation}</p>
+				<BeanDetails {turn} />
 			</article>
 		{/each}
 	</div>
@@ -96,7 +98,7 @@
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
 			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
-				placeholder={discovery.turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
+				placeholder={discovery.turns.length ? '想再問點什麼？也可以直接更正豆子資訊。' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
 				readonly={discovery.pending}></textarea>
 		</label>
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}

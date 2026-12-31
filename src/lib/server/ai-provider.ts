@@ -10,10 +10,26 @@ export const submission = Schema.Struct({
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
 });
 
+export const claimFields = [
+	'bean', 'roaster', 'country', 'region', 'farm', 'variety', 'processing', 'roast', 'descriptors'
+] as const;
+export const claimSources = ['label', 'user'] as const;
+const detail = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(500));
+const claim = Schema.Struct({
+	source: Schema.Literals(claimSources),
+	value: detail
+});
+
 export const BeanExplanation = Schema.Struct({
 	explanation,
-	provenance: Schema.Literal('ai-hypothesis')
+	provenance: Schema.Literal('ai-hypothesis'),
+	claims: Schema.Record(Schema.Literals(claimFields), Schema.NullOr(claim)),
+	rationale: Schema.Struct({
+		origin: detail, variety: detail, processing: detail, roast: detail, brewing: detail
+	})
 });
+
+export type DiscoveryTurn = Turn & typeof BeanExplanation.Type;
 
 export class AIProvider extends Context.Service<
 	AIProvider,
@@ -32,20 +48,31 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
+export function decodeExplanation(response: unknown, message: string, history: readonly Turn[]) {
+	const evidence = [message, ...history.map((turn) => turn.message)];
+	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
+		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
+		Effect.map((answer) => {
+			// Check quoted wording only. Interpretation and user confirmation are separate.
+			const claims = { ...answer.claims };
+			for (const field of claimFields) {
+				const item = claims[field];
+				if (item && !evidence.some((text) => text.includes(item.value))) {
+					claims[field] = null;
+				}
+			}
+			return { ...answer, claims };
+		})
+	);
+}
+
 export function inMemoryProvider(
-	options: { response: unknown } | { unavailable: true } = {
-		response: {
-			explanation: 'A washed coffee may have a clean finish.',
-			provenance: 'ai-hypothesis'
-		}
-	}
+	options: { response: unknown } | { unavailable: true }
 ) {
 	return AIProvider.of({
-		explainBean: () =>
+		explainBean: (message, history = []) =>
 			'unavailable' in options
 				? Effect.fail({ _tag: 'AIProviderUnavailable' as const })
-				: Schema.decodeUnknownEffect(BeanExplanation)(options.response).pipe(
-						Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const }))
-					)
+				: decodeExplanation(options.response, message, history)
 	});
 }

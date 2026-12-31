@@ -16,6 +16,6 @@ export const discover = form(Schema.toStandardSchemaV1(submission), async ({ mes
 				: '暫時無法回答，請稍後再試或使用手動試算。';
 			return { error };
 		},
-		onSuccess: ({ explanation }) => ({ turn: { message, explanation } })
+		onSuccess: (answer) => ({ turn: { message, ...answer } })
 	})));
 });

@@ -4,7 +4,7 @@ test('one mobile conversation preserves label context across two submissions', a
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
 	const send = page.getByRole('button', { name: '送出' });
-	await composer.fill('SL34 · honey and black tea');
+	await composer.fill('SL34，包裝寫 honey and black tea');
 	await expect(composer).toHaveCSS('color', 'rgb(42, 41, 34)');
 	await send.tap();
 	await expect(page.getByText('標示有 honey and black tea。')).toBeVisible();
@@ -47,7 +47,7 @@ test('server validation keeps an oversized draft editable without creating a tur
 	await expect(page.getByRole('alert')).toContainText('2000');
 	await expect(composer).toHaveValue(oversized);
 	await expect(page.getByRole('article')).toHaveCount(0);
-	await composer.fill('  SL34 · honey and black tea  ');
+	await composer.fill('  SL34，包裝寫 honey and black tea  ');
 	await page.getByRole('button', { name: '重試' }).tap();
 	await expect(page.getByText('標示有 honey and black tea。')).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
@@ -56,7 +56,7 @@ test('server validation keeps an oversized draft editable without creating a tur
 test('a network failure preserves the draft and retry adds only one turn', async ({ page }) => {
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
-	const label = 'SL34 · honey and black tea';
+	const label = 'SL34，包裝寫 honey and black tea';
 	await composer.fill(label);
 	await expect(page.getByRole('button', { name: '送出' })).toBeEnabled();
 	await page.context().setOffline(true);
@@ -74,7 +74,7 @@ test('a network failure preserves the draft and retry adds only one turn', async
 test('submission failures show safe recovery messages and preserve the draft', async ({ page }) => {
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
-	await composer.fill('SL34 · honey and black tea');
+	await composer.fill('SL34，包裝寫 honey and black tea');
 	const button = page.getByRole('button');
 	await expect(button).toBeEnabled();
 	for (const [status, message] of [
@@ -90,10 +90,77 @@ test('submission failures show safe recovery messages and preserve the draft', a
 		}), { times: 1 });
 		await button.tap();
 		await expect(page.getByRole('alert')).toHaveText(message);
-		await expect(composer).toHaveValue('SL34 · honey and black tea');
+		await expect(composer).toHaveValue('SL34，包裝寫 honey and black tea');
 		await expect(page.getByRole('article')).toHaveCount(0);
 	}
 	await button.tap();
 	await expect(page.getByRole('article')).toHaveCount(1);
 	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('bean details distinguish reported wording, unknowns and AI reasoning on mobile', async ({ page }) => {
+	await page.goto('/discover');
+	await page.getByRole('textbox').fill('SL34，包裝寫 honey and black tea');
+	await page.getByRole('button', { name: '送出' }).tap();
+	const turn = page.getByRole('article');
+	await expect(turn.getByText('標示有 honey and black tea。')).toBeVisible();
+	await expect(turn.getByText('你的描述 · SL34')).toBeHidden();
+	for (const title of ['豆款與風味', '產地', '品種', '處理法', '焙度', '沖煮思路']) {
+		await turn.getByText(title, { exact: true }).tap();
+	}
+	await expect(turn.getByText('包裝標示（轉述） · honey and black tea')).toBeVisible();
+	await expect(turn.getByText('你的描述 · SL34')).toBeVisible();
+	for (const field of ['國家', '產區', '莊園', '處理方式', '烘焙程度']) {
+		await expect(turn.getByText(field + ' · 未知')).toBeVisible();
+	}
+	await expect(turn.getByText('AI 推測 · 不能推斷是蜜處理，honey 在這裡是風味詞。')).toBeVisible();
+	await expect(turn.getByText(/先固定粉水比/)).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a conversational correction updates the next answer without rewriting the original', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox');
+	const send = page.getByRole('button', { name: '送出' });
+	await composer.fill('SL34，包裝寫 honey and black tea');
+	await send.tap();
+	const turns = page.getByRole('article');
+	await expect(turns).toHaveCount(1);
+	await turns.first().getByText('品種', { exact: true }).tap();
+	await composer.fill('更正，品種是 SL28，焙度是淺焙');
+	await send.tap();
+	await expect(turns).toHaveCount(2);
+	const latest = turns.last();
+	await latest.getByText('品種', { exact: true }).tap();
+	await latest.getByText('焙度', { exact: true }).tap();
+	await latest.getByText('豆款與風味', { exact: true }).tap();
+	await expect(latest.getByText('你的描述 · SL28')).toBeVisible();
+	await expect(latest.getByText('你的描述 · 淺焙')).toBeVisible();
+	await expect(latest.getByText('包裝標示（轉述） · honey and black tea')).toBeVisible();
+	await expect(turns.first().getByText('你的描述 · SL34')).toBeVisible();
+});
+
+test('the corrected variety stays in context past twelve exchanges', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox');
+	for (let i = 0; i < 14; i++) {
+		const message = ['SL34，包裝寫 honey and black tea', '更正，品種是 SL28，焙度是淺焙'][i];
+		await composer.fill(message ?? '再說明一下');
+		await page.getByRole('button', { name: '送出' }).tap();
+		await expect(page.getByRole('article')).toHaveCount(i + 1);
+	}
+	const latest = page.getByRole('article').last();
+	await latest.getByText('品種', { exact: true }).tap();
+	await expect(latest.getByText('你的描述 · SL28')).toBeVisible();
+});
+
+test('Discover loads self-hosted heading and measurement fonts on mobile', async ({ page }) => {
+	await page.goto('/discover');
+	await expect(page.getByRole('heading', { name: '探索咖啡豆' })).toHaveCSS('font-family', /Noto Serif TC/);
+	await expect(page.getByRole('spinbutton', { name: '粉量 (g)' })).toHaveCSS('font-family', /IBM Plex Mono/);
+	const fonts = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
+	});
+	expect(fonts).toEqual(expect.arrayContaining(['Noto Serif TC', 'IBM Plex Mono']));
 });

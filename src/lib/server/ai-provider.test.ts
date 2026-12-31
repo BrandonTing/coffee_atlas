@@ -8,16 +8,6 @@ const explain = Effect.gen(function* () {
 	return yield* provider.explainBean('Washed coffee');
 });
 
-test('returns a validated AI hypothesis for a bean description', async () => {
-	const result = await Effect.runPromise(
-		Effect.provideService(explain, AIProvider, inMemoryProvider())
-	);
-	assert.deepEqual(result, {
-		explanation: 'A washed coffee may have a clean finish.',
-		provenance: 'ai-hypothesis'
-	});
-});
-
 test('rejects malformed output without exposing provider data', async () => {
 	const stub = inMemoryProvider({ response: { explanation: 42, provenance: 'user' } });
 	const error = await Effect.runPromise(
@@ -36,9 +26,84 @@ test('distinguishes provider unavailability from malformed output', async () => 
 
 test('rejects a blank explanation even with valid provenance', async () => {
 	const provider = inMemoryProvider({
-		response: { explanation: '   ', provenance: 'ai-hypothesis' }
+		response: { ...partialBean, claims: unknownClaims, explanation: '   ' }
 	});
 	assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('SL34'))), {
 		_tag: 'InvalidAIResponse'
 	});
+});
+
+const unknownClaims = {
+	bean: null, roaster: null, country: null, region: null, farm: null,
+	variety: null, processing: null, roast: null, descriptors: null
+};
+
+const partialBean = {
+	explanation: '包裝的風味描述可以作為試喝方向。',
+	provenance: 'ai-hypothesis',
+	claims: {
+		...unknownClaims,
+		variety: { source: 'user', value: 'SL34' },
+		descriptors: { source: 'label', value: 'honey and black tea' }
+	},
+	rationale: {
+		origin: '不能從品種推斷產區。',
+		variety: '品種只是影響風味的因素之一。',
+		processing: 'honey 是風味描述，不能據此認定是蜜處理。',
+		roast: '缺少焙度資訊。',
+		brewing: '可以在降溫時留意茶香是否更明顯。'
+	}
+};
+
+test('keeps quoted label words and user statements separate from AI reasoning', async () => {
+	const provider = inMemoryProvider({ response: partialBean });
+	const result = await Effect.runPromise(provider.explainBean('SL34，包裝寫 honey and black tea'));
+	assert.deepEqual(result, partialBean);
+});
+
+test('keeps prior user evidence but drops a claim found only in AI speculation', async () => {
+	const provider = inMemoryProvider({ response: {
+		...partialBean,
+		claims: { ...partialBean.claims, processing: { source: 'label', value: '蜜處理' } }
+	} });
+	const result = provider.explainBean('包裝有寫處理法嗎？', [
+		{ message: 'SL34，包裝寫 honey and black tea', explanation: '可能是蜜處理' }
+	]);
+	assert.deepEqual(await Effect.runPromise(result), partialBean);
+});
+
+test('requires an explicit null for an unknown field', async () => {
+	const provider = inMemoryProvider({ response: {
+		...partialBean, claims: { ...partialBean.claims, roast: undefined }
+	} });
+	const result = provider.explainBean('SL34，包裝寫 honey and black tea');
+	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+});
+
+test('accepts verbatim label text without requiring a particular language or word order', async () => {
+	const provider = inMemoryProvider({ response: partialBean });
+	const result = await Effect.runPromise(provider.explainBean('SL34、honey and black tea と袋に書いてある'));
+	assert.deepEqual(result, partialBean);
+});
+
+test('the same wording can be reported separately for processing and tasting', async () => {
+	const response = {
+		...partialBean,
+		claims: {
+			...unknownClaims,
+			descriptors: { source: 'label', value: 'honey' },
+			processing: { source: 'label', value: 'honey' }
+		}
+	};
+	const result = inMemoryProvider({ response }).explainBean('包裝寫 process: honey, notes: honey');
+	assert.deepEqual(await Effect.runPromise(result), response);
+});
+
+test('keeps an explicit user statement without requiring packaging evidence', async () => {
+	const response = {
+		...partialBean,
+		claims: { ...unknownClaims, country: { source: 'user', value: '肯亞' } }
+	};
+	const provider = inMemoryProvider({ response });
+	assert.deepEqual(await Effect.runPromise(provider.explainBean('這包是肯亞豆')), response);
 });
