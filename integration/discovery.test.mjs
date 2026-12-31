@@ -12,6 +12,8 @@ const provider = openAIProvider(config);
 test('the second answer depends on both the original label and the first reply', async () => {
 	const message = 'SL34，包裝寫 honey and black tea';
 	const first = await Effect.runPromise(provider.explainBean(message));
+	assert.equal(first.recipe.dose, 15);
+	assert.deepEqual(first.recipe.stages.map(stage => stage.target), [45, 140, 240]);
 	assert.equal(first.provenance, 'ai-hypothesis');
 	assert.equal(first.explanation, '標示有 honey and black tea。');
 	assert.deepEqual(first.claims, {
@@ -96,7 +98,28 @@ test('Responses API requests strict structured output with explicit nullable bea
 			assert.deepEqual(schema.required.toSorted(), Object.keys(schema.properties).sort());
 			Object.values(schema.properties).forEach(checkObjects);
 		}
+		if (schema.items) checkObjects(schema.items);
 		schema.anyOf?.forEach(checkObjects);
 	}
 	checkObjects(format.schema);
+});
+
+test('the adapter sends the selected plan, edits and brewing preferences together', async (t) => {
+	const { recipe } = await Effect.runPromise(provider.explainBean('SL34，包裝寫 honey and black tea'));
+	const brewing = {
+		previous: recipe, current: { ...recipe, dose: 18 }, revise: true,
+		preferences: { dose: 15, iced: false, dripper: 'V60', flavor: '茶香' }
+	};
+	const send = globalThis.fetch;
+	let body;
+	t.mock.method(globalThis, 'fetch', (url, init) => {
+		body = JSON.parse(init.body);
+		return send(url, init);
+	});
+	const next = await Effect.runPromise(provider.explainBean('請依照我的修改重新調整配方。', [], brewing));
+	const prompt = JSON.parse(body.input.find(item => item.role === 'user').content[0].text);
+	assert.deepEqual(prompt.brewing, brewing);
+	assert.equal(prompt.equipment.closure, 6);
+	assert.equal(next.recipe.dose, 18);
+	assert.match(next.recipe.reason, /288/);
 });

@@ -4,16 +4,16 @@ import { Effect, Schema } from 'effect';
 import { submission } from '../../lib/server/ai-provider';
 import { openAIProvider } from '../../lib/server/openai';
 
-export const discover = form(Schema.toStandardSchemaV1(submission), async ({ message, history }) => {
+export const discover = form(Schema.toStandardSchemaV1(submission), async ({ message, history, brewing }) => {
 	const { platform } = getRequestEvent();
 	const env = platform?.env ?? (import.meta.env.DEV ? { OPENAI_API_KEY, OPENAI_MODEL } : {});
 	const provider = openAIProvider(env);
-	return Effect.runPromise(provider.explainBean(message, history).pipe(Effect.match({
+	return Effect.runPromise(provider.explainBean(message, history, brewing).pipe(Effect.match({
 		onFailure: ({ _tag }) => {
 			if (_tag === 'RateLimited') return { error: '目前提問次數已達上限，請稍後重試。' };
 			const error = _tag === 'ProviderNotConfigured'
-				? 'AI 尚未設定完成，請先使用手動試算。'
-				: '暫時無法回答，請稍後再試或使用手動試算。';
+				? 'AI 尚未設定完成，請先使用手動編輯配方。'
+				: '暫時無法回答，請稍後再試或使用手動編輯配方。';
 			return { error };
 		},
 		onSuccess: (answer) => ({ turn: { message, ...answer } })

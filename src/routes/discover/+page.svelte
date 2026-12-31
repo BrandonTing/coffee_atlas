@@ -1,17 +1,12 @@
 <script lang="ts">
 	import { Discovery } from './discovery.svelte';
+	import RecipeEditor from './RecipeEditor.svelte';
 	import BeanDetails from './BeanDetails.svelte';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
 
 	const discovery = new Discovery();
-
-	let dose = $state<number | undefined>(15);
-	let water = $state<number | undefined>(240);
-	let ratio = $derived(dose && dose > 0 && water && water > 0
-		? `1:${Number((water / dose).toFixed(1))}`
-		: undefined);
 
 	const styles = stylex.create({
 		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
@@ -39,17 +34,6 @@
 		title: { fontSize: 'clamp(1.75rem, 7vw, 2.5rem)', lineHeight: 1.1, margin: '1rem 0 0.25rem' },
 		origin: { color: '#eec68b', fontSize: '0.875rem', margin: 0 },
 		description: { fontSize: '0.875rem', margin: '0.625rem 0 1rem' },
-		recipe: {
-			color: '#2a2922',
-			backgroundColor: '#f3e6c5',
-			borderWidth: 3,
-			borderStyle: 'double',
-			borderColor: '#6e5536',
-			padding: '0.875rem',
-			boxShadow: '3px 3px #0d1814'
-		},
-		recipeTitle: { margin: '0 0 0.75rem', fontSize: '1.125rem' },
-		fields: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' },
 		label: { fontSize: '0.75rem', fontWeight: 700 },
 		input: {
 			display: 'block',
@@ -65,8 +49,6 @@
 			color: '#2a2922',
 			fontSize: '1rem'
 		},
-		ratio: { display: 'block', color: '#344f3a', fontFamily: 'var(--font-mono)', fontWeight: 600, marginBlockStart: '0.75rem' },
-		tip: { margin: '0.625rem 0 0', fontSize: '0.8125rem' }
 	});
 </script>
 
@@ -95,34 +77,18 @@
 	</div>
 	<form {...discovery.form}>
 		<input {...discovery.historyInput} />
+		<input {...discovery.brewingInput} />
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
 			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
 				placeholder={discovery.turns.length ? '想再問點什麼？也可以直接更正豆子資訊。' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
 				readonly={discovery.pending}></textarea>
 		</label>
+		{#if discovery.recipe.issue}<p role="alert">請先修正目前配方。{discovery.recipe.issue}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
 		<button {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
 			{discovery.pending ? '正在整理…' : discovery.error ? '重試' : '送出'}
 		</button>
 	</form>
 </section>
-<section {...stylex.attrs(styles.recipe)} lang="zh-TW" aria-labelledby="recipe-title">
-	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>手動試算 · 範例</h2>
-	<div {...stylex.attrs(styles.fields)}>
-		<label {...stylex.attrs(styles.label)}>
-			粉量 (g)
-			<input {...stylex.attrs(styles.input)} type="number" min="1" step="0.1" bind:value={dose} />
-		</label>
-		<label {...stylex.attrs(styles.label)}>
-			水量 (g)
-			<input {...stylex.attrs(styles.input)} type="number" min="1" step="1" bind:value={water} />
-		</label>
-		<label {...stylex.attrs(styles.label)}>
-			水溫 (°C)
-			<input {...stylex.attrs(styles.input)} type="number" min="1" max="100" step="1" value="92" />
-		</label>
-	</div>
-	<output {...stylex.attrs(styles.ratio)}>{ratio ? `粉水比 ${ratio}` : '請輸入大於零的粉量與水量'}</output>
-	<p {...stylex.attrs(styles.tip)}><strong>試喝小提示</strong> 先從 1:16 開始試喝，下次只改一個變因，比較容易看出是什麼影響了風味。</p>
-</section>
+<RecipeEditor {discovery} />

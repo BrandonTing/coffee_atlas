@@ -28,11 +28,14 @@ test('rate limit preserves the draft and manual inputs until a successful retry'
 	await expect(page.getByRole('alert')).toContainText('請稍後重試');
 	await expect(page.getByText('private provider details')).toHaveCount(0);
 	await expect(composer).toHaveValue('水洗豆');
+	await page.getByText('手動建立配方').tap();
 	await page.getByRole('spinbutton', { name: '粉量 (g)' }).fill('16');
 	await expect(page.getByText('粉水比 1:15')).toBeVisible();
+	await page.getByRole('button', { name: '收合配方' }).tap();
 	await page.getByRole('button', { name: '重試' }).tap();
 	await expect(page.getByText('水洗豆可能喝起來比較清爽。')).toBeVisible();
 	await expect(page.getByRole('article')).toHaveCount(1);
+	await page.getByText('目前配方').tap();
 	await expect(page.getByText('粉水比 1:15')).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -75,7 +78,7 @@ test('submission failures show safe recovery messages and preserve the draft', a
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
 	await composer.fill('SL34，包裝寫 honey and black tea');
-	const button = page.getByRole('button');
+	const button = page.locator('form').getByRole('button');
 	await expect(button).toBeEnabled();
 	for (const [status, message] of [
 		[401, '無法驗證這次請求，請確認存取權限後重試。'],
@@ -157,6 +160,7 @@ test('the corrected variety stays in context past twelve exchanges', async ({ pa
 test('Discover loads self-hosted heading and measurement fonts on mobile', async ({ page }) => {
 	await page.goto('/discover');
 	await expect(page.getByRole('heading', { name: '探索咖啡豆' })).toHaveCSS('font-family', /Noto Serif TC/);
+	await page.getByText('手動建立配方').tap();
 	await expect(page.getByRole('spinbutton', { name: '粉量 (g)' })).toHaveCSS('font-family', /IBM Plex Mono/);
 	const fonts = await page.evaluate(async () => {
 		await document.fonts.ready;

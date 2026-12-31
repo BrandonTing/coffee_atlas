@@ -1,3 +1,6 @@
+import { tick } from 'svelte';
+import { revisionMessage } from '../../lib/recipe';
+import { RecipeDraft } from './recipe.svelte';
 import { isHttpError } from '@sveltejs/kit';
 import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
@@ -31,6 +34,7 @@ function recoveryMessage(error: SubmissionError) {
 }
 
 export class Discovery {
+	recipe = new RecipeDraft();
 	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();
 
@@ -49,9 +53,20 @@ export class Discovery {
 			.map(({ message, explanation }) => ({ message, explanation }));
 	});
 	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify({
+		...this.recipe.context, revise: discover.fields.message.value() === revisionMessage
+	})));
+	composing = $derived(!!discover.fields.message.value() && discover.fields.message.value() !== revisionMessage);
+	async revise() {
+		if (this.pending || this.composing || this.recipe.issue) return;
+		discover.fields.message.set(revisionMessage);
+		await tick();
+		discover.element?.requestSubmit();
+	}
+
 	messageInput = discover.fields.message.as('text');
 	pending = $derived(discover.pending > 0);
-	canSubmit = $derived(!this.pending && !!discover.fields.message.value()?.trim());
+	canSubmit = $derived(!this.pending && !this.recipe.issue && !!discover.fields.message.value()?.trim());
 
 	error = $derived.by(() => {
 		if (this.pending) return '';
@@ -72,6 +87,7 @@ export class Discovery {
 		}
 		if (form.result && 'turn' in form.result) {
 			this.turns.push(form.result.turn);
+			if (form.result.turn.recipe) this.recipe.apply(form.result.turn.recipe);
 			form.fields.message.set('');
 		}
 	});

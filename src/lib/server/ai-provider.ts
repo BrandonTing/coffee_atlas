@@ -1,14 +1,10 @@
 import { Context, Effect, Schema } from 'effect';
+import { recipeIssue, respectsEdits } from '../recipe.ts';
 
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
 const turn = Schema.Struct({ message, explanation });
 export type Turn = typeof turn.Type;
-
-export const submission = Schema.Struct({
-	message,
-	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
-});
 
 export const claimFields = [
 	'bean', 'roaster', 'country', 'region', 'farm', 'variety', 'processing', 'roast', 'descriptors'
@@ -20,8 +16,37 @@ const claim = Schema.Struct({
 	value: detail
 });
 
+const stage = Schema.Struct({
+	target: Schema.Number, range: Schema.Literals([50, 70, 80, 95]),
+	level: Schema.Literals(['A', 'B', 'C', 'D']), agitation: detail
+});
+export const recipeFields = Schema.Struct({
+	dose: Schema.Number, water: Schema.Number, ice: Schema.Number, temperature: Schema.Number,
+	grind: detail, bloomSeconds: Schema.Number, stages: Schema.Array(stage),
+	minSeconds: Schema.Number, maxSeconds: Schema.Number, reason: explanation
+});
+
+export const Recipe = recipeFields.check(Schema.makeFilter((value) => !recipeIssue(value)));
+
+const preference = Schema.String.check(Schema.isMaxLength(120));
+const brewing = Schema.Struct({
+	previous: Schema.NullOr(Recipe), current: Schema.NullOr(Recipe), revise: Schema.Boolean,
+	preferences: Schema.Struct({
+		dose: Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
+		iced: Schema.Boolean, dripper: preference, flavor: preference
+	})
+});
+export type Brewing = typeof brewing.Type;
+
+export const submission = Schema.Struct({
+	message,
+	brewing: Schema.fromJsonString(brewing),
+	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
+});
+
 export const BeanExplanation = Schema.Struct({
 	explanation,
+	recipe: Schema.NullOr(Recipe),
 	provenance: Schema.Literal('ai-hypothesis'),
 	claims: Schema.Record(Schema.Literals(claimFields), Schema.NullOr(claim)),
 	rationale: Schema.Struct({
@@ -36,7 +61,8 @@ export class AIProvider extends Context.Service<
 	{
 		readonly explainBean: (
 			description: string,
-			history?: readonly Turn[]
+			history?: readonly Turn[],
+			brewing?: Brewing
 		) => Effect.Effect<
 			typeof BeanExplanation.Type,
 			{ readonly _tag: 'InvalidAIResponse' }
@@ -48,11 +74,16 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
-export function decodeExplanation(response: unknown, message: string, history: readonly Turn[]) {
+export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing) {
 	const evidence = [message, ...history.map((turn) => turn.message)];
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
-		Effect.map((answer) => {
+		Effect.flatMap((answer) => {
+			const next = answer.recipe;
+			if ((brewing?.revise && !next) || (next && brewing?.previous && brewing.current &&
+				!respectsEdits(brewing.previous, brewing.current, next))) {
+				return Effect.fail({ _tag: 'InvalidAIResponse' as const });
+			}
 			// Check quoted wording only. Interpretation and user confirmation are separate.
 			const claims = { ...answer.claims };
 			for (const field of claimFields) {
@@ -61,7 +92,7 @@ export function decodeExplanation(response: unknown, message: string, history: r
 					claims[field] = null;
 				}
 			}
-			return { ...answer, claims };
+			return Effect.succeed({ ...answer, claims });
 		})
 	);
 }
@@ -70,9 +101,9 @@ export function inMemoryProvider(
 	options: { response: unknown } | { unavailable: true }
 ) {
 	return AIProvider.of({
-		explainBean: (message, history = []) =>
+		explainBean: (message, history = [], brewing) =>
 			'unavailable' in options
 				? Effect.fail({ _tag: 'AIProviderUnavailable' as const })
-				: decodeExplanation(options.response, message, history)
+				: decodeExplanation(options.response, message, history, brewing)
 	});
 }

@@ -39,6 +39,7 @@ const unknownClaims = {
 };
 
 const partialBean = {
+	recipe: null,
 	explanation: '包裝的風味描述可以作為試喝方向。',
 	provenance: 'ai-hypothesis',
 	claims: {
@@ -106,4 +107,41 @@ test('keeps an explicit user statement without requiring packaging evidence', as
 	};
 	const provider = inMemoryProvider({ response });
 	assert.deepEqual(await Effect.runPromise(provider.explainBean('這包是肯亞豆')), response);
+});
+
+const stage = { range: 70, level: 'B', agitation: '輕柔繞圈' } as const;
+const proposal = {
+	dose: 15, water: 240, ice: 0, temperature: 92, grind: '中細', bloomSeconds: 35,
+	stages: [{ ...stage, target: 45 }, { ...stage, target: 140 }, { ...stage, target: 240 }],
+	minSeconds: 150, maxSeconds: 190, reason: '先從均衡的粉水比探索茶香。'
+};
+
+test('a proposed recipe carries cumulative hot-water targets and a reason', async () => {
+	const provider = inMemoryProvider({ response: { ...partialBean, recipe: proposal } });
+	const answer = await Effect.runPromise(provider.explainBean('SL34，包裝寫 honey and black tea'));
+	assert.deepEqual(answer.recipe, proposal);
+});
+
+test('rejects impossible settings and inconsistent cumulative pours', async () => {
+	for (const invalid of [
+		{ temperature: 120 }, { dose: 0 }, { ice: -10 }, { minSeconds: 250 },
+		{ water: 180, ice: 60 }, { stages: [{ ...stage, target: 240 }] },
+		{ stages: [proposal.stages[0], proposal.stages[0], proposal.stages[2]] }
+	]) {
+		const provider = inMemoryProvider({ response: { ...partialBean, recipe: { ...proposal, ...invalid } } });
+		assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('SL34'))),
+			{ _tag: 'InvalidAIResponse' });
+	}
+});
+
+test('a revision cannot drop an edited dose or return an empty plan', async () => {
+	const brewing = {
+		previous: proposal, current: { ...proposal, dose: 18 }, revise: true,
+		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
+	};
+	for (const recipe of [proposal, null]) {
+		const provider = inMemoryProvider({ response: { ...partialBean, recipe } });
+		const result = provider.explainBean('請調整配方', [], brewing);
+		assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+	}
 });
