@@ -6,7 +6,8 @@ type Draft = Mutable<Plan>;
 
 const storageKey = 'coffee-atlas.brew-defaults.v1';
 
-function manual(dose = 15, iced = false): Draft {
+// Offline example only. The first AI proposal starts without a previous recipe.
+function manualExample(dose = 15, iced = false): Draft {
 	const water = Math.round(dose * (iced ? 10 : 16));
 	return {
 		dose, water, ice: iced ? Math.round(dose * 6) : 0, temperature: 92, grind: '中細',
@@ -23,8 +24,8 @@ function manual(dose = 15, iced = false): Draft {
 export class RecipeDraft {
 	preferences = $state({ dose: 15, iced: false, dripper: '', flavor: '' });
 	storageNotice = $state('');
-	previous = $state.raw<Plan>(manual());
-	plan = $state(manual());
+	previous = $state.raw<Plan | null>(null);
+	plan = $state(manualExample());
 	proposed = $state(false);
 	edited = $state(false);
 	fixed = $state<Mutable<Brewing['fixed']>>({ fields: [], stages: [] });
@@ -37,7 +38,7 @@ export class RecipeDraft {
 			reason: this.plan.reason.trim(),
 			stages: this.plan.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
 		} : null,
-		previous: this.proposed || this.edited ? this.previous : null
+		previous: this.previous
 	});
 
 	async loadDefaults() {
@@ -48,8 +49,7 @@ export class RecipeDraft {
 			if (this.edited || this.proposed) return;
 			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
-			this.previous = manual(dose, iced);
-			this.plan = manual(dose, iced);
+			this.plan = manualExample(dose, iced);
 		} catch {
 			this.storageNotice = '無法讀取此裝置的預設。';
 		}

@@ -103,3 +103,16 @@ test('removing a pour keeps edits attached to the remaining pour', async ({ page
 	await expect(editor.getByLabel('擾動方式').last()).toHaveValue('改用中心注水');
 	await expect(editor.getByLabel('範圍').last()).toHaveValue('70');
 });
+
+test('equipment preferences alone leave the manual example out of the first proposal', async ({ page }) => {
+	await page.goto('/discover');
+	await page.getByText('手動建立配方').tap();
+	const editor = page.getByRole('dialog');
+	await editor.getByLabel('濾杯').fill('V60');
+	await editor.getByRole('button', { name: '收合配方' }).tap();
+	await expect(page.getByText('手動建立配方')).toBeVisible();
+	await ask(page, label);
+	await page.getByRole('button', { name: /目前配方/ }).tap();
+	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
+	await expect(editor.getByLabel('悶蒸秒數')).toHaveValue('35');
+});
