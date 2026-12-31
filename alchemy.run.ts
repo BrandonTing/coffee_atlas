@@ -13,7 +13,10 @@ export default Alchemy.Stack(
 		const token = yield* Config.Redacted('CLOUDFLARE_API_TOKEN');
 		const owner = yield* Config.String('ATLAS_ACCESS_EMAIL');
 		yield* Effect.promise(() => requirePrivateAccount(account, Redacted.value(token), owner));
-		yield* Cloudflare.Website.SvelteKit('Site', site);
+		yield* Cloudflare.Website.SvelteKit('Site', {
+			...site,
+			env: { OPENAI_API_KEY: Config.Redacted('OPENAI_API_KEY'), OPENAI_MODEL: Config.String('OPENAI_MODEL') }
+		});
 		return { name: site.name };
 	})
 );

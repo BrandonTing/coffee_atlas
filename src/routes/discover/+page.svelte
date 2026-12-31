@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { Discovery } from './discovery.svelte';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
+
+	const discovery = new Discovery();
 
 	let dose = $state<number | undefined>(15);
 	let water = $state<number | undefined>(240);
@@ -10,6 +13,8 @@
 		: undefined);
 
 	const styles = stylex.create({
+		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
+		send: { marginBlock: '0.75rem 1.25rem', width: '100%', minHeight: '2.875rem', backgroundColor: '#ffdc96', color: '#202b24', fontWeight: 700, borderRadius: '0.375rem', cursor: 'pointer' },
 		hero: {
 			position: 'relative',
 			margin: '0.875rem 0 0',
@@ -56,7 +61,7 @@
 			borderStyle: 'solid',
 			borderColor: '#847050',
 			backgroundColor: '#fff5dc',
-			color: 'inherit',
+			color: '#2a2922',
 			fontSize: '1rem'
 		},
 		ratio: { display: 'block', color: '#344f3a', fontFamily: 'monospace', fontWeight: 700, marginBlockStart: '0.75rem' },
@@ -65,34 +70,57 @@
 </script>
 
 <svelte:head>
-	<title>Discover a bean · Coffee Atlas</title>
+	<title>探索咖啡豆 · Coffee Atlas</title>
 </svelte:head>
 
-<a href={resolve('/')}>Back to Coffee Atlas</a>
+<a href={resolve('/')}>回到 Coffee Atlas</a>
 <figure {...stylex.attrs(styles.hero)}>
 	<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.image)} />
-	<figcaption {...stylex.attrs(styles.region)}>Sample origin · Colombia</figcaption>
+	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
-<h1 {...stylex.attrs(styles.title)}>Discover a bean</h1>
-<p {...stylex.attrs(styles.origin)}>Autumn Ridge · Fictional sample bean · Washed · Medium roast</p>
-<p {...stylex.attrs(styles.description)}>Try adjusting this sample pour-over recipe.</p>
-
-<section {...stylex.attrs(styles.recipe)} aria-labelledby="recipe-title">
-	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>Starting recipe</h2>
+<h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
+<section lang="zh-TW" aria-label="咖啡豆對話">
+	<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
+	<div aria-live="polite">
+		{#each discovery.turns as turn}
+			<article {...stylex.attrs(styles.turn)}>
+				<strong {...stylex.attrs(styles.origin)}>你</strong>
+				<p>{turn.message}</p>
+				<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
+				<p>{turn.explanation}</p>
+			</article>
+		{/each}
+	</div>
+	<form {...discovery.form}>
+		<input {...discovery.historyInput} />
+		<label {...stylex.attrs(styles.label)}>
+			咖啡豆描述或問題
+			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
+				placeholder={discovery.turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
+				readonly={discovery.pending}></textarea>
+		</label>
+		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
+		<button {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
+			{discovery.pending ? '正在整理…' : discovery.error ? '重試' : '送出'}
+		</button>
+	</form>
+</section>
+<section {...stylex.attrs(styles.recipe)} lang="zh-TW" aria-labelledby="recipe-title">
+	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>手動試算 · 範例</h2>
 	<div {...stylex.attrs(styles.fields)}>
 		<label {...stylex.attrs(styles.label)}>
-			Dose (g)
+			粉量 (g)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" step="0.1" bind:value={dose} />
 		</label>
 		<label {...stylex.attrs(styles.label)}>
-			Water (g)
+			水量 (g)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" step="1" bind:value={water} />
 		</label>
 		<label {...stylex.attrs(styles.label)}>
-			Temp. (°C)
+			水溫 (°C)
 			<input {...stylex.attrs(styles.input)} type="number" min="1" max="100" step="1" value="92" />
 		</label>
 	</div>
-	<output {...stylex.attrs(styles.ratio)}>{ratio ? `Ratio ${ratio}` : 'Enter a positive dose and water amount'}</output>
-	<p {...stylex.attrs(styles.tip)}><strong>Why this recipe?</strong> A 1:16 ratio gives you a baseline. Taste first, then change one variable on the next brew.</p>
+	<output {...stylex.attrs(styles.ratio)}>{ratio ? `粉水比 ${ratio}` : '請輸入大於零的粉量與水量'}</output>
+	<p {...stylex.attrs(styles.tip)}><strong>試喝小提示</strong> 先從 1:16 開始試喝，下次只改一個變因，比較容易看出是什麼影響了風味。</p>
 </section>

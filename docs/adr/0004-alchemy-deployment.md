@@ -6,7 +6,7 @@ Accepted 2026-12-26 by the maintainer after [#15](https://github.com/BrandonTing
 
 Use Alchemy v2 to declare the SvelteKit Worker and Static Assets. Keep the compatibility date and flags in [one site definition](../../deployment/site.mjs). Alchemy supplies the adapter. Miniflare runs the generated Worker for credential-free HTTP and mobile tests. Keep Vite+ for development.
 
-Start with manual releases and local state under a single maintainer. Verify Cloudflare Access before applying the stack. Disable version URLs. The account-wide Access rule remains independently managed. The production stack has no D1 fixture, AI credentials or test route.
+Start with manual releases and local state under a single maintainer. Verify Cloudflare Access before applying the stack. Disable version URLs. The account-wide Access rule remains independently managed. The production stack has no D1 fixture or test route. Discover #3 adds the OPENAI_API_KEY secret and OPENAI_MODEL runtime variable. Emulate remains local to tests.
 
 ## Evidence and alternatives
 

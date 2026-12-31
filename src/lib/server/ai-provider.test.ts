@@ -33,3 +33,12 @@ test('distinguishes provider unavailability from malformed output', async () => 
 	);
 	assert.deepEqual(error, { _tag: 'AIProviderUnavailable' });
 });
+
+test('rejects a blank explanation even with valid provenance', async () => {
+	const provider = inMemoryProvider({
+		response: { explanation: '   ', provenance: 'ai-hypothesis' }
+	});
+	assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('SL34'))), {
+		_tag: 'InvalidAIResponse'
+	});
+});

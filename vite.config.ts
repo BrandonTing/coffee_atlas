@@ -4,7 +4,7 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
 	plugins: [
-		sveltekit(),
+		sveltekit({ experimental: { remoteFunctions: true } }),
 		{
 			...stylex.vite({ useCSSLayers: true }),
 			// StyleX processes the JavaScript emitted by the Svelte compiler.

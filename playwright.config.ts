@@ -7,8 +7,8 @@ export default defineConfig({
 		baseURL: 'http://127.0.0.1:4173'
 	},
 	webServer: {
-		command: 'pnpm run preview --ip 127.0.0.1 --port 4173',
-		wait: { stdout: /Ready on http/ },
+		command: 'node deployment/worker.mjs test --ip 127.0.0.1 --port 4173',
+		wait: { stdout: /Emulate port (?<emulate_port>\d+)/ },
 		timeout: 60_000
 	}
 });
