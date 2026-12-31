@@ -1,38 +1,16 @@
 <script lang="ts">
-	import { discover } from './discover.remote';
-	import type { Turn } from '../../lib/server/ai-provider';
+	import { Discovery } from './discovery.svelte';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
 
-	let turns = $state<Turn[]>([]);
-	const history = $derived(turns.length <= 12 ? turns : [turns[0], ...turns.slice(-11)]);
-	const draft = $derived(discover.fields.message.value() ?? '');
-	const pending = $derived(discover.pending > 0);
-	let error = $state('');
+	const discovery = new Discovery();
 
 	let dose = $state<number | undefined>(15);
 	let water = $state<number | undefined>(240);
 	let ratio = $derived(dose && dose > 0 && water && water > 0
 		? `1:${Number((water / dose).toFixed(1))}`
 		: undefined);
-
-	const conversation = discover.enhance(async (form) => {
-		if (form.pending > 1) return;
-		error = '';
-		try {
-			if (!(await form.submit()) || !form.result) {
-				error = '請確認對話內容，並輸入 1 到 2000 字。';
-			} else if ('error' in form.result) {
-				error = form.result.error;
-			} else {
-				turns.push(form.result.turn);
-				form.fields.message.set('');
-			}
-		} catch {
-			error = '連線中斷，請再試一次。';
-		}
-	});
 
 	const styles = stylex.create({
 		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
@@ -104,7 +82,7 @@
 <section lang="zh-TW" aria-label="咖啡豆對話">
 	<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
 	<div aria-live="polite">
-		{#each turns as turn}
+		{#each discovery.turns as turn}
 			<article {...stylex.attrs(styles.turn)}>
 				<strong {...stylex.attrs(styles.origin)}>你</strong>
 				<p>{turn.message}</p>
@@ -113,17 +91,17 @@
 			</article>
 		{/each}
 	</div>
-	<form {...conversation}>
-		<input {...discover.fields.history.as('hidden', JSON.stringify(history))} />
+	<form {...discovery.form}>
+		<input {...discovery.historyInput} />
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
-			<textarea {...stylex.attrs(styles.input)} {...discover.fields.message.as('text')} rows="3" required maxlength="2000"
-				placeholder={turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
-				readonly={pending}></textarea>
+			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
+				placeholder={discovery.turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
+				readonly={discovery.pending}></textarea>
 		</label>
-		{#if error}<p role="alert">{error}</p>{/if}
-		<button {...stylex.attrs(styles.send)} disabled={pending || !draft.trim()}>
-			{pending ? '正在整理…' : error ? '重試' : '送出'}
+		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
+		<button {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
+			{discovery.pending ? '正在整理…' : discovery.error ? '重試' : '送出'}
 		</button>
 	</form>
 </section>

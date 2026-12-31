@@ -52,3 +52,21 @@ test('server validation keeps an oversized draft editable without creating a tur
 	await expect(page.getByText('標示有 honey and black tea。')).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('a network failure preserves the draft and retry adds only one turn', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
+	const label = 'SL34 · honey and black tea';
+	await composer.fill(label);
+	await expect(page.getByRole('button', { name: '送出' })).toBeEnabled();
+	await page.context().setOffline(true);
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toContainText('連線中斷');
+	await expect(composer).toHaveValue(label);
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await page.context().setOffline(false);
+	await page.getByRole('button', { name: '重試' }).tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(composer).toHaveValue('');
+});
