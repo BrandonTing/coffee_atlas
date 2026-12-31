@@ -25,10 +25,12 @@ const { serverModules, clientDirectory } = await Effect.runPromise(
 );
 if (!serverModules?.length || !clientDirectory) throw Error('Missing Worker or static assets');
 if (command !== 'build') {
+	const emulator = command === 'test' ? await (await import('../scripts/discovery-emulator.mjs')).startEmulator() : undefined;
 	const worker = new Miniflare(
 		convertV4MiniflareOptions({
 			...compatibility,
 			host: values.ip,
+			bindings: emulator ? { DISCOVER_EMULATOR: emulator.origin, OPENAI_MODEL: 'gpt-x' } : {},
 			port: command === 'check' ? 0 : Number(values.port),
 			modules: serverModules.map((file) => ({
 				type: 'ESModule',
@@ -52,6 +54,6 @@ if (command !== 'build') {
 		}
 	} else {
 		console.log('Ready on ' + (await worker.ready));
-		for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => worker.dispose());
+		for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => Promise.all([worker.dispose(), emulator?.close()]));
 	}
 }

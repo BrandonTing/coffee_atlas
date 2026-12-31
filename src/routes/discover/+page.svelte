@@ -1,7 +1,14 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import type { Turn } from '../../lib/server/ai-provider';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
+
+	let turns = $state<Turn[]>([]);
+	let draft = $state('');
+	let pending = $state(false);
+	let error = $state('');
 
 	let dose = $state<number | undefined>(15);
 	let water = $state<number | undefined>(240);
@@ -9,7 +16,25 @@
 		? `1:${Number((water / dose).toFixed(1))}`
 		: undefined);
 
+	import type { SubmitFunction } from './$types';
+	const submit: SubmitFunction = ({ cancel }) => {
+		if (pending) return cancel();
+		pending = true;
+		error = '';
+		return ({ result }) => {
+			pending = false;
+			if (result.type === 'success' && result.data?.turn) {
+				turns.push(result.data.turn);
+				draft = '';
+			} else {
+				error = result.type === 'failure' ? result.data?.error ?? '請再試一次。' : '連線中斷，請再試一次。';
+			}
+		};
+	};
+
 	const styles = stylex.create({
+		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
+		send: { marginBlock: '0.75rem 1.25rem', width: '100%', minHeight: '2.875rem', backgroundColor: '#ffdc96', color: '#202b24', fontWeight: 700, borderRadius: '0.375rem', cursor: 'pointer' },
 		hero: {
 			position: 'relative',
 			margin: '0.875rem 0 0',
@@ -71,14 +96,37 @@
 <a href={resolve('/')}>Back to Coffee Atlas</a>
 <figure {...stylex.attrs(styles.hero)}>
 	<img src={highlands} width="196" height="80" alt="" {...stylex.attrs(styles.image)} />
-	<figcaption {...stylex.attrs(styles.region)}>Sample origin · Colombia</figcaption>
+	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
 <h1 {...stylex.attrs(styles.title)}>Discover a bean</h1>
-<p {...stylex.attrs(styles.origin)}>Autumn Ridge · Fictional sample bean · Washed · Medium roast</p>
-<p {...stylex.attrs(styles.description)}>Try adjusting this sample pour-over recipe.</p>
-
+<section lang="zh-TW" aria-label="咖啡豆對話">
+	<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
+	<div aria-live="polite">
+		{#each turns as turn}
+			<article {...stylex.attrs(styles.turn)}>
+				<strong {...stylex.attrs(styles.origin)}>你</strong>
+				<p>{turn.message}</p>
+				<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
+				<p>{turn.explanation}</p>
+			</article>
+		{/each}
+	</div>
+	<form method="POST" use:enhance={submit}>
+		<input type="hidden" name="history" value={JSON.stringify(turns.slice(-12))} />
+		<label {...stylex.attrs(styles.label)}>
+			咖啡豆描述或問題
+			<textarea {...stylex.attrs(styles.input)} name="message" rows="3" required maxlength="2000"
+				placeholder={turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
+				readonly={pending} bind:value={draft}></textarea>
+		</label>
+		{#if error}<p role="alert">{error}</p>{/if}
+		<button {...stylex.attrs(styles.send)} disabled={pending || !draft.trim()}>
+			{pending ? '正在整理…' : error ? '重試' : '送出'}
+		</button>
+	</form>
+</section>
 <section {...stylex.attrs(styles.recipe)} aria-labelledby="recipe-title">
-	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>Starting recipe</h2>
+	<h2 id="recipe-title" {...stylex.attrs(styles.recipeTitle)}>手動試算 · 範例</h2>
 	<div {...stylex.attrs(styles.fields)}>
 		<label {...stylex.attrs(styles.label)}>
 			Dose (g)
@@ -94,5 +142,5 @@
 		</label>
 	</div>
 	<output {...stylex.attrs(styles.ratio)}>{ratio ? `Ratio ${ratio}` : 'Enter a positive dose and water amount'}</output>
-	<p {...stylex.attrs(styles.tip)}><strong>Why this recipe?</strong> A 1:16 ratio gives you a baseline. Taste first, then change one variable on the next brew.</p>
+	<p {...stylex.attrs(styles.tip)}><strong>試喝小提示</strong> 先從 1:16 開始試喝，下次只改一個變因。</p>
 </section>

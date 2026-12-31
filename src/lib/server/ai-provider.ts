@@ -1,7 +1,8 @@
 import { Context, Effect, Schema } from 'effect';
 
-const BeanExplanation = Schema.Struct({
-	explanation: Schema.NonEmptyString,
+export type Turn = { readonly message: string; readonly explanation: string };
+export const BeanExplanation = Schema.Struct({
+	explanation: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000)),
 	provenance: Schema.Literal('ai-hypothesis')
 });
 
@@ -9,10 +10,11 @@ export class AIProvider extends Context.Service<
 	AIProvider,
 	{
 		readonly explainBean: (
-			description: string
+			description: string,
+			history?: readonly Turn[]
 		) => Effect.Effect<
 			typeof BeanExplanation.Type,
-			{ readonly _tag: 'InvalidAIResponse' } | { readonly _tag: 'AIProviderUnavailable' }
+			{ readonly _tag: 'InvalidAIResponse' } | { readonly _tag: 'AIProviderUnavailable' } | { readonly _tag: 'RateLimited' } | { readonly _tag: 'TimedOut' } | { readonly _tag: 'ProviderNotConfigured' }
 		>;
 	}
 >()('coffee-atlas/AIProvider') {}

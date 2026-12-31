@@ -11,21 +11,23 @@
     "dev": "vp dev",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "lint": "vp lint",
-    "test": "pnpm run test:unit && node --test deployment/*.test.mjs && playwright test",
+    "test": "pnpm run test:unit && pnpm run test:integration && node --test deployment/*.test.mjs && playwright test",
     "test:unit": "node --test src/lib/server/*.test.ts",
-    "probe:emulate": "node scripts/emulate-probe.mjs",
     "build": "node deployment/worker.mjs build",
     "preview": "node deployment/worker.mjs preview",
     "check:worker": "node deployment/worker.mjs check",
     "deploy:plan": "alchemy deploy --stage production --dry-run",
-    "deploy": "alchemy deploy --stage production"
+    "deploy": "alchemy deploy --stage production",
+    "test:integration": "node --test integration/*.test.mjs"
   },
   "dependencies": {
     "@stylexjs/stylex": "0.19.2",
-    "effect": "4.1.2"
+    "effect": "4.1.2",
+    "@ai-sdk/openai": "4.0.141",
+    "ai": "7.1.15",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@ai-sdk/openai": "4.0.141",
     "@alchemy.run/cloudflare": "2.0.0-beta.85",
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.85",
     "@effect/platform-node": "4.1.2",
@@ -36,7 +38,6 @@
     "@sveltejs/kit": "3.1.1",
     "@sveltejs/vite-plugin-svelte": "7.0.0",
     "@types/node": "22.20.7",
-    "ai": "7.1.15",
     "alchemy": "2.0.0-beta.85",
     "emulate": "0.15.0",
     "miniflare": "5.20261201.0-beta",
@@ -44,7 +45,6 @@
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
-    "vite-plus": "1.9.0",
-    "zod": "4.6.7"
+    "vite-plus": "1.9.0"
   }
 }
