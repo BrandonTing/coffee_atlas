@@ -1,6 +1,5 @@
 <script lang="ts">
-	import type { SubmitFunction } from './$types';
-	import { enhance } from '$app/forms';
+	import { discover } from './discover.remote';
 	import type { Turn } from '../../lib/server/ai-provider';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
@@ -8,8 +7,8 @@
 
 	let turns = $state<Turn[]>([]);
 	const history = $derived(turns.length <= 12 ? turns : [turns[0], ...turns.slice(-11)]);
-	let draft = $state('');
-	let pending = $state(false);
+	const draft = $derived(discover.fields.message.value() ?? '');
+	const pending = $derived(discover.pending > 0);
 	let error = $state('');
 
 	let dose = $state<number | undefined>(15);
@@ -18,20 +17,22 @@
 		? `1:${Number((water / dose).toFixed(1))}`
 		: undefined);
 
-	const submit: SubmitFunction = ({ cancel }) => {
-		if (pending) return cancel();
-		pending = true;
+	const conversation = discover.enhance(async (form) => {
+		if (form.pending > 1) return;
 		error = '';
-		return ({ result }) => {
-			pending = false;
-			if (result.type === 'success' && result.data?.turn) {
-				turns.push(result.data.turn);
-				draft = '';
+		try {
+			if (!(await form.submit()) || !form.result) {
+				error = '請確認對話內容，並輸入 1 到 2000 字。';
+			} else if ('error' in form.result) {
+				error = form.result.error;
 			} else {
-				error = result.type === 'failure' ? result.data?.error ?? '請再試一次。' : '連線中斷，請再試一次。';
+				turns.push(form.result.turn);
+				form.fields.message.set('');
 			}
-		};
-	};
+		} catch {
+			error = '連線中斷，請再試一次。';
+		}
+	});
 
 	const styles = stylex.create({
 		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
@@ -112,13 +113,13 @@
 			</article>
 		{/each}
 	</div>
-	<form method="POST" use:enhance={submit}>
-		<input type="hidden" name="history" value={JSON.stringify(history)} />
+	<form {...conversation}>
+		<input {...discover.fields.history.as('hidden', JSON.stringify(history))} />
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
-			<textarea {...stylex.attrs(styles.input)} name="message" rows="3" required maxlength="2000"
+			<textarea {...stylex.attrs(styles.input)} {...discover.fields.message.as('text')} rows="3" required maxlength="2000"
 				placeholder={turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
-				readonly={pending} bind:value={draft}></textarea>
+				readonly={pending}></textarea>
 		</label>
 		{#if error}<p role="alert">{error}</p>{/if}
 		<button {...stylex.attrs(styles.send)} disabled={pending || !draft.trim()}>

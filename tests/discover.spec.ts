@@ -36,3 +36,19 @@ test('rate limit preserves the draft and manual inputs until a successful retry'
 	await expect(page.getByText('粉水比 1:15')).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('server validation keeps an oversized draft editable without creating a turn', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
+	await composer.evaluate((field) => field.removeAttribute('maxlength'));
+	const oversized = '豆'.repeat(2001);
+	await composer.fill(oversized);
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toContainText('2000');
+	await expect(composer).toHaveValue(oversized);
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await composer.fill('  SL34 · honey and black tea  ');
+	await page.getByRole('button', { name: '重試' }).tap();
+	await expect(page.getByText('標示有 honey and black tea。')).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});

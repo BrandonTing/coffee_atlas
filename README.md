@@ -50,7 +50,7 @@ Keep an encrypted backup of `.alchemy/state` after each release. Serialize relea
 
 ## AI Provider
 
-Discover sends each submitted message, the initial exchange and up to 11 subsequent recent exchanges to a server action. The page keeps the conversation until navigation or reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
+Discover sends each submitted message, the initial exchange and up to 11 subsequent recent exchanges to a [SvelteKit remote form](src/routes/discover/discover.remote.ts). The experimental `remoteFunctions` flag is enabled in [Vite config](vite.config.ts). Effect Schema validates the submitted fields through Standard Schema before the provider runs. The page keeps the conversation until navigation or reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
 
 For live requests, the Alchemy stack binds `OPENAI_API_KEY` as a Worker secret and `OPENAI_MODEL` as a runtime variable. Local Vite development reads the same two private variables from an ignored `.env.local`. Choose a model supporting structured output on the Responses API. Submitting with live credentials can incur charges. Leave these variables unset for offline work.
 

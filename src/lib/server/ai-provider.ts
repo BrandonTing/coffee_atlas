@@ -1,6 +1,6 @@
 import { Context, Effect, Schema } from 'effect';
 
-const message = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(2000));
+const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
 const turn = Schema.Struct({ message, explanation });
 export type Turn = typeof turn.Type;
