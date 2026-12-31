@@ -1,3 +1,4 @@
+import { Equal } from 'effect';
 import type { Brewing } from '../../lib/server/ai-provider';
 import { recipeIssue, type Plan, type recipeKeys, type stageKeys } from '../../lib/recipe';
 
@@ -25,31 +26,39 @@ export class RecipeDraft {
 	preferences = $state({ dose: 15, iced: false, dripper: '', flavor: '' });
 	storageNotice = $state('');
 	previous = $state.raw<Plan | null>(null);
-	plan = $state(manualExample());
-	proposed = $state(false);
-	edited = $state(false);
+	#manual = $state.raw(manualExample());
+	plan = $state(structuredClone(this.#manual));
+	proposed = $derived(this.previous !== null);
+	// Equal caches comparisons by identity. Snapshot the mutable draft on every change.
+	edited = $derived(!Equal.equals($state.snapshot(this.plan), this.previous ?? this.#manual));
 	fixed = $state<Mutable<Brewing['fixed']>>({ fields: [], stages: [] });
-	context = $derived({
-		fixed: this.fixed,
-		preferences: this.preferences,
-		current: this.proposed || this.edited ? {
-			...this.plan,
-			grind: this.plan.grind.trim(),
-			reason: this.plan.reason.trim(),
-			stages: this.plan.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
-		} : null,
-		previous: this.previous
-	});
+	active = $derived(this.proposed || this.edited || this.fixed.fields.length > 0);
+
+	context(revise: boolean): Brewing {
+		return {
+			revise,
+			fixed: this.fixed,
+			preferences: this.preferences,
+			current: this.active || revise ? {
+				...this.plan,
+				grind: this.plan.grind.trim(),
+				reason: this.plan.reason.trim(),
+				stages: this.plan.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
+			} : null,
+			previous: this.previous
+		};
+	}
 
 	async loadDefaults() {
 		try {
 			const raw = localStorage.getItem(storageKey);
 			if (!raw) return;
 			const { readDefaults } = await import('../../lib/brew-preferences');
-			if (this.edited || this.proposed) return;
+			if (this.active) return;
 			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
-			this.plan = manualExample(dose, iced);
+			this.#manual = manualExample(dose, iced);
+			this.plan = structuredClone(this.#manual);
 		} catch {
 			this.storageNotice = '無法讀取此裝置的預設。';
 		}
@@ -72,13 +81,10 @@ export class RecipeDraft {
 		this.fixed.stages.splice(recipe.stages.length);
 		this.previous = recipe;
 		this.plan = { ...recipe, stages: recipe.stages.map(stage => ({ ...stage })) };
-		this.proposed = true;
-		this.edited = false;
 	}
 
 	pin(key: typeof recipeKeys[number]) {
 		if (!this.fixed.fields.includes(key)) this.fixed.fields.push(key);
-		this.edited = true;
 	}
 
 	pinStage(index: number, key: typeof stageKeys[number]) {

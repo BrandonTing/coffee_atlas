@@ -82,8 +82,8 @@
 
 <div {...stylex.attrs(styles.dock)} lang="zh-TW">
 	<button {...stylex.attrs(styles.button, styles.row, styles.open)} onclick={() => sheet.showModal()} aria-haspopup="dialog">
-		<strong>{draft.proposed || draft.edited ? '目前配方' : '手動建立配方'}</strong>
-		{#if draft.proposed || draft.edited}
+		<strong>{draft.active ? '目前配方' : '手動建立配方'}</strong>
+		{#if draft.active}
 			<span {...stylex.attrs(styles.measurement)}>{plan.dose ?? '—'} g · {plan.ice > 0 ? '冰沖' : '熱沖'} · {ratio(plan.water)}</span>
 		{/if}
 		<span {...stylex.attrs(styles.measurement)} aria-hidden="true">⌃</span>
@@ -100,7 +100,7 @@
 			.map(item => item && (item.source === 'label' ? '包裝標示（轉述）' : '你的描述') + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
 	{/if}
 	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
-		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} oninput={() => draft.edited = true} rows="3" maxlength="6000" bind:value={plan.reason}></textarea></label>
+		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" bind:value={plan.reason}></textarea></label>
 		<div {...stylex.attrs(styles.grid)}>
 			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fixed.fields.includes('dose'))} type="number" step="0.1" oninput={() => draft.pin('dose')} bind:value={plan.dose} /></label>
 			<label {...stylex.attrs(styles.label)}>熱水量 (g)<input {...field(draft.fixed.fields.includes('water'))} type="number" bind:value={() => plan.water, value => draft.setWater(value)} /></label>

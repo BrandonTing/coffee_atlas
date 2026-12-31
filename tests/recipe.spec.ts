@@ -95,6 +95,11 @@ test('explicit device defaults and provisional grinder adjustments', async ({ pa
 	await page.getByText('手動建立配方').tap();
 	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('18');
 	await expect(editor.getByLabel('冰量 (g)')).not.toHaveValue('0');
+	await expect(editor.getByRole('heading', { level: 2 })).toHaveText('手動配方範例');
+	await editor.getByLabel('粉量 (g)').fill('16');
+	await expect(editor.getByRole('heading', { level: 2 })).toHaveText('配方已修改');
+	await editor.getByLabel('粉量 (g)').fill('18');
+	await expect(editor.getByRole('heading', { level: 2 })).toHaveText('手動配方範例');
 	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
 	await editor.getByText('1Zpresso 刻度試算').tap();
 	await editor.getByLabel('圈數').fill('2');
@@ -129,4 +134,23 @@ test('equipment preferences alone leave the manual example out of the first prop
 	await page.getByRole('button', { name: /目前配方/ }).tap();
 	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
 	await expect(editor.getByLabel('悶蒸秒數')).toHaveValue('35');
+});
+
+test('restoring original values clears the modified heading but keeps explicit settings', async ({ page }) => {
+	await page.goto('/discover');
+	await ask(page, label);
+	await page.getByRole('button', { name: /目前配方/ }).tap();
+	const editor = page.getByRole('dialog');
+	const heading = editor.getByRole('heading', { level: 2 });
+	const dose = editor.getByLabel('粉量 (g)');
+	await dose.fill('18');
+	await expect(heading).toHaveText('配方已修改');
+	await dose.fill('15');
+	await expect(heading).toHaveText('AI 建議配方');
+	await expect(dose).toHaveAccessibleDescription('依你的設定保留');
+	const target = editor.getByLabel('第 1 段累計');
+	await target.fill('150');
+	await expect(heading).toHaveText('配方已修改');
+	await target.fill('140');
+	await expect(heading).toHaveText('AI 建議配方');
 });

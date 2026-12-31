@@ -53,14 +53,11 @@ export class Discovery {
 	});
 	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
 	revising = $state(false);
-	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify({
-		...this.recipe.context, revise: this.revising
-	})));
+	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
 	composing = $derived(!!discover.fields.message.value() && !this.revising);
 	async revise() {
 		if (this.pending || this.composing || this.recipe.issue) return;
 		this.revising = true;
-		this.recipe.edited = true;
 		discover.fields.message.set('請依照我的修改重新調整配方。');
 		await tick();
 		discover.element?.requestSubmit();
