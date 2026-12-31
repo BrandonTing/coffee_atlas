@@ -61,14 +61,15 @@ test('keeps quoted label words and user statements separate from AI reasoning', 
 	assert.deepEqual(result, partialBean);
 });
 
-test('rejects a label claim supported only by earlier AI speculation', async () => {
+test('keeps prior user evidence but drops a claim found only in AI speculation', async () => {
 	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: { ...unknownClaims, processing: { source: 'label', value: '蜜處理' } }
+		...partialBean,
+		claims: { ...partialBean.claims, processing: { source: 'label', value: '蜜處理' } }
 	} });
 	const result = provider.explainBean('包裝有寫處理法嗎？', [
-		{ message: 'honey and black tea', explanation: '可能是蜜處理' }
+		{ message: 'SL34，包裝寫 honey and black tea', explanation: '可能是蜜處理' }
 	]);
-	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+	assert.deepEqual(await Effect.runPromise(result), partialBean);
 });
 
 test('requires an explicit null for an unknown field', async () => {
@@ -79,15 +80,10 @@ test('requires an explicit null for an unknown field', async () => {
 	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 });
 
-test('a tasting descriptor alone cannot establish the processing method', async () => {
-	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: {
-			...unknownClaims,
-			processing: { source: 'label', value: 'honey' }
-		}
-	} });
-	const result = provider.explainBean('SL34，包裝寫 honey and black tea');
-	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+test('accepts verbatim label text without requiring a particular language or word order', async () => {
+	const provider = inMemoryProvider({ response: partialBean });
+	const result = await Effect.runPromise(provider.explainBean('SL34、honey and black tea と袋に書いてある'));
+	assert.deepEqual(result, partialBean);
 });
 
 test('the same wording can be reported separately for processing and tasting', async () => {
@@ -103,10 +99,11 @@ test('the same wording can be reported separately for processing and tasting', a
 	assert.deepEqual(await Effect.runPromise(result), response);
 });
 
-test('a guess in the same message as a label reference is not a label claim', async () => {
-	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: { ...unknownClaims, country: { source: 'label', value: '肯亞' } }
-	} });
-	const result = provider.explainBean('我猜是肯亞，包裝沒寫產地');
-	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+test('keeps an explicit user statement without requiring packaging evidence', async () => {
+	const response = {
+		...partialBean,
+		claims: { ...unknownClaims, country: { source: 'user', value: '肯亞' } }
+	};
+	const provider = inMemoryProvider({ response });
+	assert.deepEqual(await Effect.runPromise(provider.explainBean('這包是肯亞豆')), response);
 });

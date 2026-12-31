@@ -65,9 +65,11 @@ test('emulation fails locally with a missing, invalid or offline endpoint even w
 	assert.deepEqual(requests, ['http://127.0.0.1:1/v1/responses']);
 });
 
-test('an invented farm fails validation even when the SDK accepts the shape', async () => {
-	const result = provider.explainBean('只有品種 SL34，沒有莊園資料');
-	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+test('an invented farm becomes unknown while the quoted variety and reply survive', async () => {
+	const result = await Effect.runPromise(provider.explainBean('只有品種 SL34，沒有莊園資料'));
+	assert.equal(result.claims.farm, null);
+	assert.deepEqual(result.claims.variety, { source: 'user', value: 'SL34' });
+	assert.equal(result.explanation, '資料不足。');
 });
 
 test('Responses API requests strict structured output with explicit nullable bean fields', async (t) => {

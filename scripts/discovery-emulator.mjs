@@ -27,6 +27,7 @@ function answer(id, textContains, explanation, claims = {}, notes = rationale) {
 export async function startEmulator() {
 	const rules = [
 		answer('invented-farm', '沒有莊園資料', '資料不足。', {
+			variety: labelClaims.variety,
 			farm: { source: 'label', value: 'Autumn Ridge' }
 		}),
 		{ id: 'retry', times: 1, match: { textContains: '水洗豆' }, error: { status: 429, message: 'private provider details' } },

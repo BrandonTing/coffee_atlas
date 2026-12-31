@@ -48,34 +48,21 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
-// These cues are conservative checks on model attribution, not proof of what was printed.
-function supportsClaim(text: string, field: typeof claimFields[number], { value, source }: typeof claim.Type) {
-	for (const sentence of text.split(/[。！？!?\n]/)) {
-		const start = sentence.indexOf(value);
-		if (start < 0) continue;
-		const before = sentence.slice(0, start);
-		const clause = before.split(/[，,；;]/).at(-1) ?? '';
-		if (/猜|可能|不確定|沒寫|不是|perhaps|guess|maybe/i.test(clause)) continue;
-		// “honey” by itself can describe flavour. Require a processing cue.
-		if (field === 'processing' && /^(honey|蜜|蜂蜜)$/i.test(value) &&
-			!/(處理法?|process(?:ing)?)\s*[:：]?\s*$/i.test(clause)) continue;
-		if (source === 'label' && !/包裝|袋上|標籤|標示|label|bag|packaging/i.test(before)) continue;
-		return true;
-	}
-	return false;
-}
-
 export function decodeExplanation(response: unknown, message: string, history: readonly Turn[]) {
 	const evidence = [message, ...history.map((turn) => turn.message)];
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
-		Effect.filterOrFail(
-			({ claims }) => claimFields.every((field) => {
+		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
+		Effect.map((answer) => {
+			// Check quoted wording only. Interpretation and user confirmation are separate.
+			const claims = { ...answer.claims };
+			for (const field of claimFields) {
 				const item = claims[field];
-				return item === null || evidence.some((text) => supportsClaim(text, field, item));
-			}),
-			() => 'Missing evidence'
-		),
-		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const }))
+				if (item && !evidence.some((text) => text.includes(item.value))) {
+					claims[field] = null;
+				}
+			}
+			return { ...answer, claims };
+		})
 	);
 }
 
