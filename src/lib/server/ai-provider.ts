@@ -46,7 +46,14 @@ export const submission = Schema.Struct({
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
 });
 
+const override = Schema.Struct({
+	field: Schema.Literals([...recipeKeys, ...stageKeys]),
+	stage: Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 }))),
+	quote: detail
+});
+
 export const BeanExplanation = Schema.Struct({
+	overrides: Schema.Array(override).check(Schema.isMaxLength(50)),
 	explanation,
 	recipe: Schema.NullOr(Recipe),
 	provenance: Schema.Literal('ai-hypothesis'),
@@ -76,6 +83,23 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
+// Only the latest chat message can supersede an edit. A batch revision has no new instructions.
+function remainingEdits(brewing: Brewing, answer: typeof BeanExplanation.Type, message: string) {
+	const { fixed } = brewing;
+	if (brewing.revise || !answer.overrides.length) return fixed;
+	const retained = (field: typeof override.Type['field'], stage: number | null) =>
+		!answer.overrides.some(change => {
+			if (change.field !== field || change.stage !== stage || !message.includes(change.quote)) return false;
+			if (field !== 'dose') return true;
+			const numbers = change.quote.normalize('NFKC').match(/\d+(?:\.\d+)?/g);
+			return numbers?.some(value => Number(value) === answer.recipe?.dose);
+		});
+	return {
+		fields: fixed.fields.filter(field => retained(field, null)),
+		stages: fixed.stages.map((keys, i) => keys.filter(key => retained(key, i)))
+	};
+}
+
 export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing) {
 	const evidence = [message, ...history.map((turn) => turn.message)];
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
@@ -83,7 +107,7 @@ export function decodeExplanation(response: unknown, message: string, history: r
 		Effect.flatMap((answer) => {
 			const next = answer.recipe;
 			if ((brewing?.revise && !next) || (next && brewing?.current &&
-				!respectsEdits(brewing.current, next, brewing.fixed))) {
+				!respectsEdits(brewing.current, next, remainingEdits(brewing, answer, message)))) {
 				return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			}
 			// Check quoted wording only. Interpretation and user confirmation are separate.

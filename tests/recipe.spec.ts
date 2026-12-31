@@ -59,14 +59,28 @@ test('batch edits survive failure, then chat revises the same plan', async ({ pa
 	await submit.tap();
 	await expect(editor.getByLabel('配方思路')).toHaveValue(/288/);
 	await expect(editor.getByLabel('熱水量 (g)')).toHaveValue('280');
-	await expect(editor).toContainText('固定參數：粉量');
+	await expect(editor.getByLabel('粉量 (g)')).toHaveAccessibleDescription('依你的設定保留');
+	await expect(editor.getByRole('button', { name: '解除固定' })).toHaveCount(0);
 	await editor.getByText('收合配方').tap();
 	await ask(page, '改成冰沖');
 	await page.getByRole('button', { name: /目前配方.*冰沖/ }).tap();
 	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('18');
 	await expect(editor.getByLabel('冰量 (g)')).toHaveValue('100');
-	await editor.getByRole('button', { name: '解除固定' }).tap();
+	await editor.getByText('收合配方').tap();
+	await ask(page, '改用 20 g 沖煮');
+	await page.getByRole('button', { name: /目前配方.*20 g/ }).tap();
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('20');
+	await expect(editor.getByLabel('第 1 段累計')).toHaveValue('140');
+	await expect(editor.getByLabel('粉量 (g)')).toHaveAccessibleDescription('依你的設定保留');
 	await expect(editor.getByText(/固定參數/)).toHaveCount(0);
+	await editor.getByText('收合配方').tap();
+	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
+	await composer.fill('水溫降低一度');
+	await page.getByRole('button', { name: '送出', exact: true }).tap();
+	await expect(page.getByRole('alert')).toContainText('暫時無法回答');
+	await expect(composer).toHaveValue('水溫降低一度');
+	await page.getByRole('button', { name: /目前配方.*20 g/ }).tap();
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('20');
 });
 
 test('explicit device defaults and provisional grinder adjustments', async ({ page }) => {

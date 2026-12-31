@@ -28,10 +28,10 @@ const starter = {
 	reason: '先以 1:16 和中細研磨探索甜感。後段縮小注水範圍，觀察茶香是否更清晰。'
 };
 
-function answer(id, textContains, explanation, claims = {}, notes = rationale, recipe = null) {
+function answer(id, textContains, explanation, claims = {}, notes = rationale, recipe = null, overrides = []) {
 	return {
 		id, match: { textContains },
-		reply: [{ type: 'text', text: JSON.stringify({ explanation, recipe, claims: { ...unknownClaims, ...claims }, rationale: notes }) }]
+		reply: [{ type: 'text', text: JSON.stringify({ explanation, recipe, overrides, claims: { ...unknownClaims, ...claims }, rationale: notes }) }]
 	};
 }
 
@@ -42,6 +42,13 @@ export async function startEmulator() {
 		reason: '等比例為 288 g。粉層更厚，先用 280 g 縮短尾段萃取，觀察澀感。'
 	};
 	const rules = [
+		// Simulate a stale reply trying to undo the most recent dose change.
+		answer('stale-dose', '"message":"水溫降低一度"}', '降低水溫。', labelClaims, rationale,
+			{ ...revised, temperature: 91 }, [{ field: 'dose', stage: null, quote: '18 g' }]),
+		answer('new-dose', '"message":"改用 20 g 沖煮"}', '改為 20 g。', labelClaims, rationale, {
+			...revised, dose: 20, water: 200, ice: 100, reason: '改用 20 g，維持冰沖並增加熱水。',
+			stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 200 }]
+		}, [{ field: 'dose', stage: null, quote: '改用 20 g' }]),
 		answer('iced', '"message":"改成冰沖"}', '改為冰沖。', labelClaims, rationale, {
 			...revised, water: 180, ice: 100, reason: '保留粉量，以冰快速降溫。',
 			stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 180 }]

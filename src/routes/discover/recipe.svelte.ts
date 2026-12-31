@@ -68,6 +68,8 @@ export class RecipeDraft {
 	issue = $derived(recipeIssue(this.plan));
 
 	apply(recipe: Plan) {
+		// An explicit change to the number of pours may have removed a stage.
+		this.fixed.stages.splice(recipe.stages.length);
 		this.previous = recipe;
 		this.plan = { ...recipe, stages: recipe.stages.map(stage => ({ ...stage })) };
 		this.proposed = true;
@@ -84,10 +86,6 @@ export class RecipeDraft {
 		const keys = this.fixed.stages[index];
 		if (!keys.includes(key)) keys.push(key);
 		this.pin('pours');
-	}
-
-	release() {
-		this.fixed = { fields: [], stages: [] };
 	}
 
 	removePour(index: number) {

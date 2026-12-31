@@ -39,6 +39,7 @@ const unknownClaims = {
 };
 
 const partialBean = {
+	overrides: [],
 	recipe: null,
 	explanation: '包裝的風味描述可以作為試喝方向。',
 	provenance: 'ai-hypothesis',
@@ -146,19 +147,28 @@ test('a revision cannot drop an edited dose or return an empty plan', async () =
 	}
 });
 
-test('an accepted 18 g dose stays fixed on the next turn until released', async () => {
+test('only the latest instruction can replace a specific edited parameter', async () => {
 	const accepted = { ...proposal, dose: 18 };
 	const context = {
 		previous: accepted, current: accepted, revise: false,
+		fixed: { fields: ['dose', 'temperature'] as const, stages: [] },
 		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
 	};
-	const provider = inMemoryProvider({ response: { ...partialBean, recipe: { ...proposal, ice: 50 } } });
-	const result = provider.explainBean('改成冰沖', [], {
-		...context, fixed: { fields: ['dose'], stages: [] }
-	});
-	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
-	const released = await Effect.runPromise(provider.explainBean('改用 15 g', [], {
-		...context, fixed: { fields: [], stages: [] }
-	}));
-	assert.equal(released.recipe?.dose, 15);
+	const quote = '改用 20 g';
+	const response = {
+		...partialBean, recipe: { ...accepted, dose: 20 },
+		overrides: [{ field: 'dose', stage: null, quote }]
+	};
+	const provider = inMemoryProvider({ response });
+	const updated = await Effect.runPromise(provider.explainBean(quote, [], context));
+	assert.equal(updated.recipe?.dose, 20);
+	for (const result of [
+		provider.explainBean('改成冰沖', [{ message: quote, explanation: '好' }], context),
+		provider.explainBean(quote, [], { ...context, revise: true }),
+		inMemoryProvider({ response: { ...response, overrides: [] } }).explainBean(quote, [], context),
+		inMemoryProvider({ response: { ...response, recipe: { ...response.recipe, temperature: 95 } } })
+			.explainBean(quote, [], context)
+	]) {
+		assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+	}
 });
