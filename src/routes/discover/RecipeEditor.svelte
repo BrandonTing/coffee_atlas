@@ -102,15 +102,15 @@
 	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
 		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" bind:value={plan.reason}></textarea></label>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fixed.fields.includes('dose'))} type="number" step="0.1" oninput={() => draft.pin('dose')} bind:value={plan.dose} /></label>
-			<label {...stylex.attrs(styles.label)}>熱水量 (g)<input {...field(draft.fixed.fields.includes('water'))} type="number" bind:value={() => plan.water, value => draft.setWater(value)} /></label>
-			<label {...stylex.attrs(styles.label)}>冰量 (g)<input {...field(draft.fixed.fields.includes('ice'))} type="number" oninput={() => draft.pin('ice')} bind:value={plan.ice} /></label>
+			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fields.includes('dose'))} type="number" step="0.1" oninput={() => draft.pin('dose')} bind:value={plan.dose} /></label>
+			<label {...stylex.attrs(styles.label)}>熱水量 (g)<input {...field(draft.fields.includes('water'))} type="number" bind:value={() => plan.water, value => draft.setWater(value)} /></label>
+			<label {...stylex.attrs(styles.label)}>冰量 (g)<input {...field(draft.fields.includes('ice'))} type="number" oninput={() => draft.pin('ice')} bind:value={plan.ice} /></label>
 		</div>
 		<output {...stylex.attrs(styles.measurement, styles.output)}>熱水粉水比 {ratio(plan.water)} · 總投入比 {ratio(plan.water + plan.ice)}</output>
 		<small {...stylex.attrs(styles.label)}>冰量填 0 即為熱沖。投入量不等於實際飲品重量。</small>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>水溫 (°C)<input {...field(draft.fixed.fields.includes('temperature'))} type="number" oninput={() => draft.pin('temperature')} bind:value={plan.temperature} /></label>
-			<label {...stylex.attrs(styles.label, styles.wide)}>研磨度<input {...field(draft.fixed.fields.includes('grind'))} oninput={() => draft.pin('grind')} bind:value={plan.grind} maxlength="500" /></label>
+			<label {...stylex.attrs(styles.label)}>水溫 (°C)<input {...field(draft.fields.includes('temperature'))} type="number" oninput={() => draft.pin('temperature')} bind:value={plan.temperature} /></label>
+			<label {...stylex.attrs(styles.label, styles.wide)}>研磨度<input {...field(draft.fields.includes('grind'))} oninput={() => draft.pin('grind')} bind:value={plan.grind} maxlength="500" /></label>
 		</div>
 		<details>
 			<summary>1Zpresso 刻度試算</summary>
@@ -132,24 +132,24 @@
 		<small {...stylex.attrs(styles.label)}>依水位開始下一段。繞圈範圍以粉床半徑為準。</small>
 		{#each plan.stages as stage, i}
 			{@const last = i === plan.stages.length - 1}
-			{@const retained = draft.fixed.stages[i] ?? []}
+			{@const retained = stage.fixed}
 			<div {...stylex.attrs(styles.stage)}>
 				<div {...stylex.attrs(styles.grid)}>
 					<label {...stylex.attrs(styles.label)}>{i ? `第 ${i} 段` : '悶蒸'}累計 (g)
-						<input {...field(retained.includes('target'), last)} type="number" readonly={last} oninput={() => draft.pinStage(i, 'target')} bind:value={stage.target} />
+						<input {...field(retained.includes('target'), last)} type="number" readonly={last} oninput={() => draft.pinStage(stage, 'target')} bind:value={stage.target} />
 					</label>
-					<label {...stylex.attrs(styles.label)}>範圍<select {...field(retained.includes('range'))} oninput={() => draft.pinStage(i, 'range')} bind:value={stage.range}>
+					<label {...stylex.attrs(styles.label)}>範圍<select {...field(retained.includes('range'))} oninput={() => draft.pinStage(stage, 'range')} bind:value={stage.range}>
 						{#each ranges as range}<option value={range}>{range}%</option>{/each}
 					</select></label>
 					{#if i === 0}
-						<label {...stylex.attrs(styles.label)}>悶蒸秒數<input {...field(draft.fixed.fields.includes('bloomSeconds'))} type="number" oninput={() => draft.pin('bloomSeconds')} bind:value={plan.bloomSeconds} /></label>
+						<label {...stylex.attrs(styles.label)}>悶蒸秒數<input {...field(draft.fields.includes('bloomSeconds'))} type="number" oninput={() => draft.pin('bloomSeconds')} bind:value={plan.bloomSeconds} /></label>
 					{:else}
-						<label {...stylex.attrs(styles.label)}>起始水位<select {...field(retained.includes('level'))} oninput={() => draft.pinStage(i, 'level')} bind:value={stage.level}>
+						<label {...stylex.attrs(styles.label)}>起始水位<select {...field(retained.includes('level'))} oninput={() => draft.pinStage(stage, 'level')} bind:value={stage.level}>
 							{#each levels as code}<option value={code}>{code} {levelNames[code]}</option>{/each}
 						</select></label>
 					{/if}
 				</div>
-				<label {...stylex.attrs(styles.label)}>擾動方式<input {...field(retained.includes('agitation'))} oninput={() => draft.pinStage(i, 'agitation')} bind:value={stage.agitation} maxlength="500" /></label>
+				<label {...stylex.attrs(styles.label)}>擾動方式<input {...field(retained.includes('agitation'))} oninput={() => draft.pinStage(stage, 'agitation')} bind:value={stage.agitation} maxlength="500" /></label>
 				{#if i && !last}
 					<button {...stylex.attrs(styles.button)} onclick={() => draft.removePour(i)}>移除第 {i} 段</button>
 				{/if}
@@ -158,8 +158,8 @@
 		<button {...stylex.attrs(styles.button)} disabled={plan.stages.length >= 10} onclick={() => draft.addPour()}>＋ 增加一段注水</button>
 		<h3 {...stylex.attrs(styles.title, styles.section)}>預計滴完時間</h3>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>最短 (秒)<input {...field(draft.fixed.fields.includes('minSeconds'))} type="number" oninput={() => draft.pin('minSeconds')} bind:value={plan.minSeconds} /></label>
-			<label {...stylex.attrs(styles.label)}>最長 (秒)<input {...field(draft.fixed.fields.includes('maxSeconds'))} type="number" oninput={() => draft.pin('maxSeconds')} bind:value={plan.maxSeconds} /></label>
+			<label {...stylex.attrs(styles.label)}>最短 (秒)<input {...field(draft.fields.includes('minSeconds'))} type="number" oninput={() => draft.pin('minSeconds')} bind:value={plan.minSeconds} /></label>
+			<label {...stylex.attrs(styles.label)}>最長 (秒)<input {...field(draft.fields.includes('maxSeconds'))} type="number" oninput={() => draft.pin('maxSeconds')} bind:value={plan.maxSeconds} /></label>
 		</div>
 	</fieldset>
 	{#if draft.issue}<p {...stylex.attrs(styles.alert)} role="alert">{draft.issue}</p>{/if}

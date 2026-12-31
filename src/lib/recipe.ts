@@ -1,5 +1,5 @@
 import { Match } from 'effect';
-import type { Brewing, recipeFields } from './server/ai-provider.ts';
+import type { recipeFields } from './server/ai-provider.ts';
 
 export type Plan = typeof recipeFields.Type;
 
@@ -49,11 +49,4 @@ export const levels = ['A', 'B', 'C', 'D'] as const;
 export const recipeKeys = ['dose', 'water', 'ice', 'temperature', 'grind', 'bloomSeconds', 'minSeconds', 'maxSeconds', 'pours'] as const;
 export const stageKeys = ['target', 'agitation', 'range', 'level'] as const;
 
-export function respectsEdits(current: Plan, next: Plan, fixed: Brewing['fixed']) {
-	const sameFields = fixed.fields.every(key => key === 'pours'
-		? current.stages.length === next.stages.length
-		: current[key] === next[key]);
-	const sameStages = fixed.stages.every((keys, i) =>
-		keys.every(key => current.stages[i]?.[key] === next.stages[i]?.[key]));
-	return sameFields && sameStages;
-}
+export const overrideKeys = [...recipeKeys, ...stageKeys, 'restructure'] as const;

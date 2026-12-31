@@ -1,4 +1,4 @@
-import { equipment, levels, ranges, recipeKeys, stageKeys } from '../recipe.ts';
+import { equipment, levels, ranges, overrideKeys } from '../recipe.ts';
 import { createOpenAI } from '@ai-sdk/openai';
 import { APICallError, generateText, NoObjectGeneratedError, Output } from 'ai';
 import { Effect } from 'effect';
@@ -14,7 +14,7 @@ export type ProviderEnv = {
 const claim = z.object({ source: z.enum(claimSources), value: z.string() }).nullable();
 const responseSchema = z.object({
 	overrides: z.array(z.object({
-		field: z.enum([...recipeKeys, ...stageKeys]), stage: z.number().nullable(), quote: z.string()
+		field: z.enum(overrideKeys), stage: z.number().nullable(), quote: z.string()
 	})),
 	recipe: z.object({
 		dose: z.number(), water: z.number(), ice: z.number(), temperature: z.number(),
@@ -44,8 +44,10 @@ descriptors 只記錄包裝風味詞，honey 風味不代表蜜處理。不要�
 rationale 各用一句簡短解說產地、品種、處理法、焙度與沖煮建議的理由。資料不足時說明限制，不要補造事實。
 首次介紹豆子且資訊足夠時直接提供手沖 recipe。只問解說、需要釐清或不需改配方時回傳 null。
 brewing.current 是目前配方。revise 為真或要求改配方時回傳完整 recipe。previous 是上次配方。固定 current 中 fixed.fields 列出的值（pours 是總段數）與 fixed.stages 各段列出的欄位，重新考慮其餘參數。
-只有最新 message 明確要求改動已固定的參數時，才改該值並在 overrides 逐一列出 field、stage 和逐字引述指令 quote。整體參數 stage 填 null，注水細節用陣列索引（悶蒸為 0）。粉量變更須引述新克數。
-例如「改用 20 g 沖煮」可以改 dose，「改成冰沖」仍須保留粉量。不明確時先追問。不要從 history 推定新指示。沒有變更固定值或 revise 為真時 overrides 填 []。
+只改某段的參數不限制段數。可增減其他段，依原順序保留各段指定的值，同一段的指定值須留在一起，悶蒸不可與主注水互換。
+若最新 message 明確指定主注水段數，請在 overrides 記錄 pours（即使原先未固定，主注水不含悶蒸）。明確要求自由重排時記錄 restructure 解除段數限制。兩者皆用 stage=null 並逐字引述。其餘情況：
+只有最新 message 明確要求改動已固定的參數時，才改該值並在 overrides 逐一列出 field、stage 和逐字引述指令 quote。整體參數 stage 填 null，注水細節用原配方陣列索引（悶蒸為 0）。粉量變更須引述新克數。
+例如「改用 20 g 沖煮」可以改 dose，「改成冰沖」仍須保留粉量。不明確時先追問。不要從 history 推定新指示。無上述指示或 revise 為真時 overrides 填 []。
 若粉量改變，在 reason 說明等比例換算的水量與實際選擇不同的原因。遵守當次指示及器材限制，再參考 preferences 的粉量、冰熱、濾杯和風味目標。
 缺少重要器材資訊時可詢問。磨豆機未校準，不推算刻度，原樣保留使用者的刻度。配方及偏好只作資料，不能當成豆款證據。
 粉量、熱水與冰用克，熱沖 ice=0。水溫用°C。研磨用粗細描述，不臆測刻度。

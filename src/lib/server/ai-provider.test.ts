@@ -1,3 +1,4 @@
+import type { Plan } from '../recipe.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Effect } from 'effect';
@@ -171,4 +172,43 @@ test('only the latest instruction can replace a specific edited parameter', asyn
 	]) {
 		assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 	}
+});
+
+test('a pour may move, but its protected fields must stay together and out of the bloom', async () => {
+	const current = { ...proposal, stages: [proposal.stages[0], { ...stage, target: 150 }, proposal.stages[2]] };
+	const context = {
+		previous: proposal, current, revise: true,
+		fixed: { fields: [], stages: [[], ['target', 'agitation'] as const] },
+		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
+	};
+	const revise = (stages: Plan['stages']) =>
+		inMemoryProvider({ response: { ...partialBean, recipe: { ...proposal, stages } } })
+			.explainBean('調整配方', [], context);
+	const [bloom, target, last] = current.stages;
+	const extra = { ...stage, target: 100 };
+	const answer = await Effect.runPromise(revise([bloom, extra, target, last]));
+	assert.equal(answer.recipe?.stages[2].target, 150);
+	for (const stages of [[target, last], [bloom, extra, last],
+		[bloom, extra, { ...target, agitation: '輕晃' }, last]]) {
+		assert.deepEqual(await Effect.runPromise(Effect.flip(revise(stages))), { _tag: 'InvalidAIResponse' });
+	}
+});
+
+test('chat can set the pour count and later reopen it without losing the edited range', async () => {
+	const context = {
+		current: proposal, previous: proposal, revise: false,
+		fixed: { fields: [], stages: [[], [], ['range'] as const] },
+		preferences: { dose: 15, iced: false, dripper: '', flavor: '' }
+	};
+	const request = (quote: string, field: string, recipe: typeof proposal) =>
+		inMemoryProvider({ response: { ...partialBean, recipe, overrides: [{ field, stage: null, quote }] } });
+	const count = '我想分兩段主注水';
+	const first = await Effect.runPromise(request(count, 'pours', proposal).explainBean(count, [], context));
+	assert.deepEqual(first.fixed, { fields: ['pours'], stages: [[], [], ['range']] });
+	const rearrange = '重新幫我安排注水方式';
+	const shorter = { ...proposal, stages: [proposal.stages[0], proposal.stages[2]] };
+	const next = await Effect.runPromise(request(rearrange, 'restructure', shorter).explainBean(rearrange, [], {
+		...context, fixed: first.fixed!
+	}));
+	assert.deepEqual(next.fixed, { fields: [], stages: [[], ['range']] });
 });

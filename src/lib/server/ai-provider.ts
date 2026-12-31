@@ -1,6 +1,6 @@
 import { preferences } from '../brew-preferences.ts';
 import { Context, Effect, Schema } from 'effect';
-import { levels, ranges, recipeIssue, recipeKeys, respectsEdits, stageKeys } from '../recipe.ts';
+import { levels, ranges, recipeIssue, recipeKeys, overrideKeys, stageKeys } from '../recipe.ts';
 
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
@@ -47,7 +47,7 @@ export const submission = Schema.Struct({
 });
 
 const override = Schema.Struct({
-	field: Schema.Literals([...recipeKeys, ...stageKeys]),
+	field: Schema.Literals(overrideKeys),
 	stage: Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 }))),
 	quote: detail
 });
@@ -63,7 +63,8 @@ export const BeanExplanation = Schema.Struct({
 	})
 });
 
-export type DiscoveryTurn = Turn & typeof BeanExplanation.Type;
+type Answer = typeof BeanExplanation.Type & { fixed?: Brewing['fixed'] };
+export type DiscoveryTurn = Turn & Answer;
 
 export class AIProvider extends Context.Service<
 	AIProvider,
@@ -73,7 +74,7 @@ export class AIProvider extends Context.Service<
 			history?: readonly Turn[],
 			brewing?: Brewing
 		) => Effect.Effect<
-			typeof BeanExplanation.Type,
+			Answer,
 			{ readonly _tag: 'InvalidAIResponse' }
 			| { readonly _tag: 'AIProviderUnavailable' }
 			| { readonly _tag: 'RateLimited' }
@@ -83,21 +84,49 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
-// Only the latest chat message can supersede an edit. A batch revision has no new instructions.
-function remainingEdits(brewing: Brewing, answer: typeof BeanExplanation.Type, message: string) {
-	const { fixed } = brewing;
-	if (brewing.revise || !answer.overrides.length) return fixed;
-	const retained = (field: typeof override.Type['field'], stage: number | null) =>
-		!answer.overrides.some(change => {
-			if (change.field !== field || change.stage !== stage || !message.includes(change.quote)) return false;
+// A revised plan can insert or remove pours. Match protected pours in order,
+// keeping the bloom separate and all edits on a given pour together.
+function reconcileEdits(brewing: Brewing, answer: Answer, message: string): Brewing['fixed'] | null {
+	const { current, fixed } = brewing;
+	const next = answer.recipe;
+	if (!next) return brewing.revise ? null : fixed;
+	const instructions = brewing.revise ? [] : answer.overrides.filter(change => message.includes(change.quote));
+	const requested = (field: typeof override.Type['field'], stage: number | null = null) =>
+		instructions.some(change => {
+			if (change.field !== field || change.stage !== stage) return false;
 			if (field !== 'dose') return true;
 			const numbers = change.quote.normalize('NFKC').match(/\d+(?:\.\d+)?/g);
-			return numbers?.some(value => Number(value) === answer.recipe?.dose);
+			return numbers?.some(value => Number(value) === next.dose);
 		});
-	return {
-		fields: fixed.fields.filter(field => retained(field, null)),
-		stages: fixed.stages.map((keys, i) => keys.filter(key => retained(key, i)))
-	};
+
+	const fields = new Set(fixed.fields);
+	if (requested('restructure')) fields.delete('pours');
+	if (requested('pours')) fields.add('pours');
+	if (!current) return { fields: [...fields], stages: [] };
+
+	const respectsFields = [...fields].every(key => requested(key) || (key === 'pours'
+		? current.stages.length === next.stages.length
+		: current[key] === next[key]));
+	if (!respectsFields) return null;
+
+	const stages = next.stages.map((): Brewing['fixed']['stages'][number] => []);
+	let lastMatch = -1;
+	for (const [index, keys] of fixed.stages.entries()) {
+		if (!keys.length) continue;
+		const original = current.stages[index];
+		if (!original) return null;
+		// Repeated values (e.g. two 70% ranges) must not move a marker on an unchanged layout.
+		const sameLayout = current.stages.length === next.stages.length;
+		const match = next.stages.findIndex((candidate, i) => {
+			const aligned = sameLayout ? i === index : (index === 0) === (i === 0);
+			return aligned && i > lastMatch &&
+				keys.every(key => requested(key, index) || candidate[key] === original[key]);
+		});
+		if (match < 0) return null;
+		stages[match] = keys;
+		lastMatch = match;
+	}
+	return { fields: [...fields], stages };
 }
 
 export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing) {
@@ -105,11 +134,8 @@ export function decodeExplanation(response: unknown, message: string, history: r
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
 		Effect.flatMap((answer) => {
-			const next = answer.recipe;
-			if ((brewing?.revise && !next) || (next && brewing?.current &&
-				!respectsEdits(brewing.current, next, remainingEdits(brewing, answer, message)))) {
-				return Effect.fail({ _tag: 'InvalidAIResponse' as const });
-			}
+			const fixed = brewing && reconcileEdits(brewing, answer, message);
+			if (fixed === null) return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			// Check quoted wording only. Interpretation and user confirmation are separate.
 			const claims = { ...answer.claims };
 			for (const field of claimFields) {
@@ -118,7 +144,7 @@ export function decodeExplanation(response: unknown, message: string, history: r
 					claims[field] = null;
 				}
 			}
-			return Effect.succeed({ ...answer, claims });
+			return Effect.succeed({ ...answer, claims, ...(fixed && { fixed }) });
 		})
 	);
 }

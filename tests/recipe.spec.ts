@@ -154,3 +154,25 @@ test('restoring original values clears the modified heading but keeps explicit s
 	await target.fill('140');
 	await expect(heading).toHaveText('AI 建議配方');
 });
+
+test('a protected target follows its pour while chat can change the count', async ({ page }) => {
+	await page.goto('/discover');
+	await ask(page, label);
+	const open = page.getByRole('button', { name: /目前配方/ });
+	const editor = page.getByRole('dialog');
+	await open.tap();
+	await editor.getByLabel('第 1 段累計').fill('150');
+	await editor.getByText('收合配方').tap();
+	await ask(page, '我想讓甜感更明顯');
+	await open.tap();
+	await expect(editor.getByLabel('第 1 段累計')).toHaveValue('100');
+	await expect(editor.getByLabel('第 1 段累計')).toHaveAccessibleDescription('');
+	await expect(editor.getByLabel('第 2 段累計')).toHaveValue('150');
+	await expect(editor.getByLabel('第 2 段累計')).toHaveAccessibleDescription('依你的設定保留');
+	await editor.getByText('移除第 1 段').tap();
+	await expect(editor.getByLabel('第 1 段累計')).toHaveAccessibleDescription('依你的設定保留');
+	await editor.getByText('收合配方').tap();
+	await page.getByRole('textbox').fill('我想讓甜感更明顯');
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toContainText('暫時無法回答');
+});

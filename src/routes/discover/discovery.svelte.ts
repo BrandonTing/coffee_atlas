@@ -86,7 +86,8 @@ export class Discovery {
 		}
 		if (form.result && 'turn' in form.result) {
 			this.turns.push(form.result.turn);
-			if (form.result.turn.recipe) this.recipe.apply(form.result.turn.recipe);
+			const { recipe, fixed } = form.result.turn;
+			if (recipe && fixed) this.recipe.apply(recipe, fixed);
 			this.revising = false;
 			form.fields.message.set('');
 		}

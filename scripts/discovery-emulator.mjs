@@ -42,6 +42,10 @@ export async function startEmulator() {
 		reason: '等比例為 288 g。粉層更厚，先用 280 g 縮短尾段萃取，觀察澀感。'
 	};
 	const rules = [
+		answer('sweetness', '"message":"我想讓甜感更明顯"}', '試著分段注水。', labelClaims, rationale, {
+			...starter, stages: [starter.stages[0], { ...starter.stages[1], target: 100 },
+				{ ...starter.stages[1], target: 150 }, starter.stages[2]]
+		}),
 		// Simulate a stale reply trying to undo the most recent dose change.
 		answer('stale-dose', '"message":"水溫降低一度"}', '降低水溫。', labelClaims, rationale,
 			{ ...revised, temperature: 91 }, [{ field: 'dose', stage: null, quote: '18 g' }]),

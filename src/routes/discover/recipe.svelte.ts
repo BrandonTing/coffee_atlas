@@ -3,12 +3,20 @@ import type { Brewing } from '../../lib/server/ai-provider';
 import { recipeIssue, type Plan, type recipeKeys, type stageKeys } from '../../lib/recipe';
 
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
-type Draft = Mutable<Plan>;
+type StageKey = typeof stageKeys[number];
+type DraftStage = Mutable<Plan['stages'][number]> & { fixed: StageKey[] };
+
+function draftFrom(plan: Plan, fixed: Brewing['fixed']['stages'] = []) {
+	return {
+		...plan,
+		stages: plan.stages.map((stage, i): DraftStage => ({ ...stage, fixed: [...(fixed[i] ?? [])] }))
+	};
+}
 
 const storageKey = 'coffee-atlas.brew-defaults.v1';
 
 // Offline example only. The first AI proposal starts without a previous recipe.
-function manualExample(dose = 15, iced = false): Draft {
+function manualExample(dose = 15, iced = false): Plan {
 	const water = Math.round(dose * (iced ? 10 : 16));
 	return {
 		dose, water, ice: iced ? Math.round(dose * 6) : 0, temperature: 92, grind: '中細',
@@ -27,23 +35,28 @@ export class RecipeDraft {
 	storageNotice = $state('');
 	previous = $state.raw<Plan | null>(null);
 	#manual = $state.raw(manualExample());
-	plan = $state(structuredClone(this.#manual));
+	plan = $state(draftFrom(this.#manual));
 	proposed = $derived(this.previous !== null);
-	// Equal caches comparisons by identity. Snapshot the mutable draft on every change.
-	edited = $derived(!Equal.equals($state.snapshot(this.plan), this.previous ?? this.#manual));
-	fixed = $state<Mutable<Brewing['fixed']>>({ fields: [], stages: [] });
-	active = $derived(this.proposed || this.edited || this.fixed.fields.length > 0);
+	// Editing metadata belongs to the draft, outside the values compared with the baseline.
+	#values = $derived({
+		...this.plan,
+		stages: this.plan.stages.map(({ target, range, level, agitation }) => ({ target, range, level, agitation }))
+	});
+	edited = $derived(!Equal.equals(this.#values, this.previous ?? this.#manual));
+	fields = $state<Mutable<Brewing['fixed']['fields']>>([]);
+	active = $derived(this.proposed || this.edited || this.fields.length > 0 ||
+		this.plan.stages.some(stage => stage.fixed.length > 0));
 
 	context(revise: boolean): Brewing {
 		return {
 			revise,
-			fixed: this.fixed,
+			fixed: { fields: this.fields, stages: this.plan.stages.map(stage => stage.fixed) },
 			preferences: this.preferences,
 			current: this.active || revise ? {
-				...this.plan,
+				...this.#values,
 				grind: this.plan.grind.trim(),
 				reason: this.plan.reason.trim(),
-				stages: this.plan.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
+				stages: this.#values.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
 			} : null,
 			previous: this.previous
 		};
@@ -58,7 +71,7 @@ export class RecipeDraft {
 			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
 			this.#manual = manualExample(dose, iced);
-			this.plan = structuredClone(this.#manual);
+			this.plan = draftFrom(this.#manual);
 		} catch {
 			this.storageNotice = '無法讀取此裝置的預設。';
 		}
@@ -76,27 +89,22 @@ export class RecipeDraft {
 	}
 	issue = $derived(recipeIssue(this.plan));
 
-	apply(recipe: Plan) {
-		// An explicit change to the number of pours may have removed a stage.
-		this.fixed.stages.splice(recipe.stages.length);
+	apply(recipe: Plan, fixed: Brewing['fixed']) {
 		this.previous = recipe;
-		this.plan = { ...recipe, stages: recipe.stages.map(stage => ({ ...stage })) };
+		this.fields = [...fixed.fields];
+		this.plan = draftFrom(recipe, fixed.stages);
 	}
 
 	pin(key: typeof recipeKeys[number]) {
-		if (!this.fixed.fields.includes(key)) this.fixed.fields.push(key);
+		if (!this.fields.includes(key)) this.fields.push(key);
 	}
 
-	pinStage(index: number, key: typeof stageKeys[number]) {
-		while (this.fixed.stages.length <= index) this.fixed.stages.push([]);
-		const keys = this.fixed.stages[index];
-		if (!keys.includes(key)) keys.push(key);
-		this.pin('pours');
+	pinStage(stage: DraftStage, key: StageKey) {
+		if (!stage.fixed.includes(key)) stage.fixed.push(key);
 	}
 
 	removePour(index: number) {
 		this.plan.stages.splice(index, 1);
-		this.fixed.stages.splice(index, 1);
 		this.pin('pours');
 	}
 
@@ -110,8 +118,7 @@ export class RecipeDraft {
 		const stages = this.plan.stages;
 		const last = stages[stages.length - 1];
 		const target = Math.floor((stages[stages.length - 2].target + last.target) / 2);
-		this.fixed.stages.splice(stages.length - 1, 0, []);
-		stages.splice(-1, 0, { ...last, target });
+		stages.splice(-1, 0, { ...last, target, fixed: [] });
 		this.pin('pours');
 	}
 }
