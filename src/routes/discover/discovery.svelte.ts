@@ -38,7 +38,8 @@ export class Discovery {
 	// Fill the remaining slots with recent discussion, in chronological order.
 	#history = $derived.by(() => {
 		const selected = new Set([0]);
-		for (const claim of this.turns.at(-1)?.claims ?? []) {
+		for (const claim of Object.values(this.turns.at(-1)?.claims ?? {})) {
+			if (!claim) continue;
 			const index = this.turns.findLastIndex((turn) => turn.message.includes(claim.value));
 			if (index >= 0) selected.add(index);
 		}

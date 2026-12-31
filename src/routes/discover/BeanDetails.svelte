@@ -35,7 +35,7 @@
 		<details {...stylex.attrs(styles.row)}>
 			<summary {...stylex.attrs(styles.title)}>{topic.title}</summary>
 			{#each topic.fields as field}
-				{@const claim = turn.claims.find((item) => item.field === field)}
+				{@const claim = turn.claims[field]}
 				<p {...stylex.attrs(styles.entry)}>
 					{#if claim}
 						<strong>{labels[field]}</strong>

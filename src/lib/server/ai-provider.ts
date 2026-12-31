@@ -16,7 +16,6 @@ export const claimFields = [
 export const claimSources = ['label', 'user'] as const;
 const detail = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(500));
 const claim = Schema.Struct({
-	field: Schema.Literals(claimFields),
 	source: Schema.Literals(claimSources),
 	value: detail
 });
@@ -24,10 +23,7 @@ const claim = Schema.Struct({
 export const BeanExplanation = Schema.Struct({
 	explanation,
 	provenance: Schema.Literal('ai-hypothesis'),
-	claims: Schema.Array(claim).check(
-		Schema.isMaxLength(claimFields.length),
-		Schema.makeFilter((claims) => new Set(claims.map((item) => item.field)).size === claims.length)
-	),
+	claims: Schema.Record(Schema.Literals(claimFields), Schema.NullOr(claim)),
 	rationale: Schema.Struct({
 		origin: detail, variety: detail, processing: detail, roast: detail, brewing: detail
 	})
@@ -53,7 +49,7 @@ export class AIProvider extends Context.Service<
 >()('coffee-atlas/AIProvider') {}
 
 // These cues are conservative checks on model attribution, not proof of what was printed.
-function supportsClaim(text: string, { value, source, field }: typeof claim.Type) {
+function supportsClaim(text: string, field: typeof claimFields[number], { value, source }: typeof claim.Type) {
 	for (const sentence of text.split(/[。！？!?\n]/)) {
 		const start = sentence.indexOf(value);
 		if (start < 0) continue;
@@ -73,7 +69,10 @@ export function decodeExplanation(response: unknown, message: string, history: r
 	const evidence = [message, ...history.map((turn) => turn.message)];
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.filterOrFail(
-			({ claims }) => claims.every((item) => evidence.some((text) => supportsClaim(text, item))),
+			({ claims }) => claimFields.every((field) => {
+				const item = claims[field];
+				return item === null || evidence.some((text) => supportsClaim(text, field, item));
+			}),
 			() => 'Missing evidence'
 		),
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const }))

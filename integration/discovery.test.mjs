@@ -14,10 +14,11 @@ test('the second answer depends on both the original label and the first reply',
 	const first = await Effect.runPromise(provider.explainBean(message));
 	assert.equal(first.provenance, 'ai-hypothesis');
 	assert.equal(first.explanation, '標示有 honey and black tea。');
-	assert.deepEqual(first.claims, [
-		{ field: 'variety', source: 'user', value: 'SL34' },
-		{ field: 'descriptors', source: 'label', value: 'honey and black tea' }
-	]);
+	assert.deepEqual(first.claims, {
+		bean: null, roaster: null, country: null, region: null, farm: null, processing: null, roast: null,
+		variety: { source: 'user', value: 'SL34' },
+		descriptors: { source: 'label', value: 'honey and black tea' }
+	});
 	assert.match(first.rationale.processing, /不能推斷/);
 	const next = await Effect.runPromise(provider.explainBean('我偏好柑橘，怎麼喝？', [
 		{ message, explanation: first.explanation }
@@ -67,4 +68,33 @@ test('emulation fails locally with a missing, invalid or offline endpoint even w
 test('an invented farm fails validation even when the SDK accepts the shape', async () => {
 	const result = provider.explainBean('只有品種 SL34，沒有莊園資料');
 	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
+});
+
+test('Responses API requests strict structured output with explicit nullable bean fields', async (t) => {
+	const send = globalThis.fetch;
+	let format;
+	t.mock.method(globalThis, 'fetch', (url, init) => {
+		format = JSON.parse(init.body).text.format;
+		return send(url, init);
+	});
+	await Effect.runPromise(provider.explainBean('SL34，包裝寫 honey and black tea'));
+	assert.equal(format.type, 'json_schema');
+	assert.equal(format.strict, true);
+	const claims = format.schema.properties.claims;
+	assert.equal(claims.type, 'object');
+	assert.deepEqual(claims.required.toSorted(), [
+		'bean', 'country', 'descriptors', 'farm', 'processing', 'region', 'roast', 'roaster', 'variety'
+	]);
+	for (const field of Object.values(claims.properties)) {
+		assert.ok(field.anyOf.some((choice) => choice.type === 'null'));
+	}
+	function checkObjects(schema) {
+		if (schema.type === 'object') {
+			assert.equal(schema.additionalProperties, false);
+			assert.deepEqual(schema.required.toSorted(), Object.keys(schema.properties).sort());
+			Object.values(schema.properties).forEach(checkObjects);
+		}
+		schema.anyOf?.forEach(checkObjects);
+	}
+	checkObjects(format.schema);
 });

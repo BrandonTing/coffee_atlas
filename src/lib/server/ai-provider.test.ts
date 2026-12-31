@@ -26,20 +26,26 @@ test('distinguishes provider unavailability from malformed output', async () => 
 
 test('rejects a blank explanation even with valid provenance', async () => {
 	const provider = inMemoryProvider({
-		response: { ...partialBean, claims: [], explanation: '   ' }
+		response: { ...partialBean, claims: unknownClaims, explanation: '   ' }
 	});
 	assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('SL34'))), {
 		_tag: 'InvalidAIResponse'
 	});
 });
 
+const unknownClaims = {
+	bean: null, roaster: null, country: null, region: null, farm: null,
+	variety: null, processing: null, roast: null, descriptors: null
+};
+
 const partialBean = {
 	explanation: '包裝的風味描述可以作為試喝方向。',
 	provenance: 'ai-hypothesis',
-	claims: [
-		{ field: 'variety', source: 'user', value: 'SL34' },
-		{ field: 'descriptors', source: 'label', value: 'honey and black tea' }
-	],
+	claims: {
+		...unknownClaims,
+		variety: { source: 'user', value: 'SL34' },
+		descriptors: { source: 'label', value: 'honey and black tea' }
+	},
 	rationale: {
 		origin: '不能從品種推斷產區。',
 		variety: '品種只是影響風味的因素之一。',
@@ -57,7 +63,7 @@ test('keeps quoted label words and user statements separate from AI reasoning', 
 
 test('rejects a label claim supported only by earlier AI speculation', async () => {
 	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: [{ field: 'processing', source: 'label', value: '蜜處理' }]
+		...partialBean, claims: { ...unknownClaims, processing: { source: 'label', value: '蜜處理' } }
 	} });
 	const result = provider.explainBean('包裝有寫處理法嗎？', [
 		{ message: 'honey and black tea', explanation: '可能是蜜處理' }
@@ -65,23 +71,20 @@ test('rejects a label claim supported only by earlier AI speculation', async () 
 	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 });
 
-test('rejects conflicting values for a single field instead of silently choosing the first', async () => {
+test('requires an explicit null for an unknown field', async () => {
 	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: [
-			{ field: 'roast', source: 'label', value: '淺焙' },
-			{ field: 'roast', source: 'user', value: '中焙' }
-		]
+		...partialBean, claims: { ...partialBean.claims, roast: undefined }
 	} });
-	assert.deepEqual(await Effect.runPromise(Effect.flip(provider.explainBean('淺焙，更正為中焙'))),
-		{ _tag: 'InvalidAIResponse' });
+	const result = provider.explainBean('SL34，包裝寫 honey and black tea');
+	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
 });
 
 test('a tasting descriptor alone cannot establish the processing method', async () => {
 	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: [
-			// The model omitted the tasting descriptors.
-			{ field: 'processing', source: 'label', value: 'honey' }
-		]
+		...partialBean, claims: {
+			...unknownClaims,
+			processing: { source: 'label', value: 'honey' }
+		}
 	} });
 	const result = provider.explainBean('SL34，包裝寫 honey and black tea');
 	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
@@ -90,10 +93,11 @@ test('a tasting descriptor alone cannot establish the processing method', async 
 test('the same wording can be reported separately for processing and tasting', async () => {
 	const response = {
 		...partialBean,
-		claims: [
-			{ field: 'descriptors', source: 'label', value: 'honey' },
-			{ field: 'processing', source: 'label', value: 'honey' }
-		]
+		claims: {
+			...unknownClaims,
+			descriptors: { source: 'label', value: 'honey' },
+			processing: { source: 'label', value: 'honey' }
+		}
 	};
 	const result = inMemoryProvider({ response }).explainBean('包裝寫 process: honey, notes: honey');
 	assert.deepEqual(await Effect.runPromise(result), response);
@@ -101,7 +105,7 @@ test('the same wording can be reported separately for processing and tasting', a
 
 test('a guess in the same message as a label reference is not a label claim', async () => {
 	const provider = inMemoryProvider({ response: {
-		...partialBean, claims: [{ field: 'country', source: 'label', value: '肯亞' }]
+		...partialBean, claims: { ...unknownClaims, country: { source: 'label', value: '肯亞' } }
 	} });
 	const result = provider.explainBean('我猜是肯亞，包裝沒寫產地');
 	assert.deepEqual(await Effect.runPromise(Effect.flip(result)), { _tag: 'InvalidAIResponse' });
