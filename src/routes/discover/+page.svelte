@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Discovery } from './discovery.svelte';
+	import BeanDetails from './BeanDetails.svelte';
 	import { resolve } from '$app/paths';
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
@@ -88,6 +89,7 @@
 				<p>{turn.message}</p>
 				<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
 				<p>{turn.explanation}</p>
+				<BeanDetails {turn} />
 			</article>
 		{/each}
 	</div>
@@ -96,7 +98,7 @@
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
 			<textarea {...stylex.attrs(styles.input)} {...discovery.messageInput} rows="3" required maxlength="2000"
-				placeholder={discovery.turns.length ? '想再問點什麼？' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
+				placeholder={discovery.turns.length ? '想再問點什麼？也可以直接更正豆子資訊。' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
 				readonly={discovery.pending}></textarea>
 		</label>
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}

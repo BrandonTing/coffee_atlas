@@ -10,10 +10,28 @@ export const submission = Schema.Struct({
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
 });
 
+export const claimFields = [
+	'bean', 'roaster', 'country', 'region', 'farm', 'variety', 'processing', 'roast', 'descriptors'
+] as const;
+const detail = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(500));
+const claim = Schema.Struct({
+	field: Schema.Literals(claimFields),
+	source: Schema.Literals(['label', 'user']),
+	value: detail
+});
+
 export const BeanExplanation = Schema.Struct({
 	explanation,
-	provenance: Schema.Literal('ai-hypothesis')
+	provenance: Schema.Literal('ai-hypothesis'),
+	claims: Schema.Array(claim).check(Schema.isMaxLength(claimFields.length),
+		Schema.makeFilter((claims) => new Set(claims.map((item) => item.field)).size === claims.length)
+	),
+	rationale: Schema.Struct({
+		origin: detail, variety: detail, processing: detail, roast: detail, brewing: detail
+	})
 });
+
+export type DiscoveryTurn = Turn & typeof BeanExplanation.Type;
 
 export class AIProvider extends Context.Service<
 	AIProvider,
@@ -32,20 +50,41 @@ export class AIProvider extends Context.Service<
 	}
 >()('coffee-atlas/AIProvider') {}
 
+// Only the brewer's messages can supply quoted evidence. Earlier AI prose cannot.
+export function decodeExplanation(response: unknown, message: string, history: readonly Turn[]) {
+	const evidence = [message, ...history.map((turn) => turn.message)];
+	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
+		Effect.filterOrFail(
+			({ claims }) => {
+				const descriptors = claims.find((item) => item.field === 'descriptors')?.value;
+				// Reserve one occurrence for the descriptor. A process like “honey”
+				// needs separate support, even when the two values are identical.
+				const descriptorIndex = evidence.findIndex((text) => descriptors && text.includes(descriptors));
+				return claims.every(({ field, value }) => {
+					if (field === 'processing' && descriptors && descriptors.includes(value)) {
+						return evidence.some((text, index) => {
+							if (index !== descriptorIndex) return text.includes(value);
+							const start = text.indexOf(descriptors);
+							return text.slice(0, start).includes(value) ||
+								text.slice(start + descriptors.length).includes(value);
+						});
+					}
+					return evidence.some((text) => text.includes(value));
+				});
+			},
+			() => 'Missing evidence'
+		),
+		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const }))
+	);
+}
+
 export function inMemoryProvider(
-	options: { response: unknown } | { unavailable: true } = {
-		response: {
-			explanation: 'A washed coffee may have a clean finish.',
-			provenance: 'ai-hypothesis'
-		}
-	}
+	options: { response: unknown } | { unavailable: true }
 ) {
 	return AIProvider.of({
-		explainBean: () =>
+		explainBean: (message, history = []) =>
 			'unavailable' in options
 				? Effect.fail({ _tag: 'AIProviderUnavailable' as const })
-				: Schema.decodeUnknownEffect(BeanExplanation)(options.response).pipe(
-						Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const }))
-					)
+				: decodeExplanation(options.response, message, history)
 	});
 }

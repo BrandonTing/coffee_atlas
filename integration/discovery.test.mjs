@@ -10,9 +10,15 @@ const config = { OPENAI_MODEL: 'gpt-x', DISCOVER_EMULATOR: emulator.origin };
 const provider = openAIProvider(config);
 
 test('the second answer depends on both the original label and the first reply', async () => {
-	const message = 'SL34 · honey and black tea';
+	const message = 'SL34，包裝寫 honey and black tea';
 	const first = await Effect.runPromise(provider.explainBean(message));
-	assert.deepEqual(first, { explanation: '標示有 honey and black tea。', provenance: 'ai-hypothesis' });
+	assert.equal(first.provenance, 'ai-hypothesis');
+	assert.equal(first.explanation, '標示有 honey and black tea。');
+	assert.deepEqual(first.claims, [
+		{ field: 'variety', source: 'user', value: 'SL34' },
+		{ field: 'descriptors', source: 'label', value: 'honey and black tea' }
+	]);
+	assert.match(first.rationale.processing, /不能推斷/);
 	const next = await Effect.runPromise(provider.explainBean('我偏好柑橘，怎麼喝？', [
 		{ message, explanation: first.explanation }
 	]));

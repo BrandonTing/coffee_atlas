@@ -1,5 +1,5 @@
 import { isHttpError } from '@sveltejs/kit';
-import type { Turn } from '../../lib/server/ai-provider';
+import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
 
 type SubmissionError =
@@ -31,14 +31,14 @@ function recoveryMessage(error: SubmissionError) {
 }
 
 export class Discovery {
-	turns = $state<Turn[]>([]);
+	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();
 
 	// Keep the original bean description alongside the most recent exchanges.
 	#history = $derived(
 		this.turns.length <= 12 ? this.turns : [this.turns[0], ...this.turns.slice(-11)]
 	);
-	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history.map(({ message, explanation }) => ({ message, explanation })))));
 	messageInput = discover.fields.message.as('text');
 	pending = $derived(discover.pending > 0);
 	canSubmit = $derived(!this.pending && !!discover.fields.message.value()?.trim());
