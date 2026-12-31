@@ -1,0 +1,23 @@
+# Discover UI decisions for [#3](https://github.com/BrandonTing/coffee_atlas/issues/3)
+
+2026-12-31 · Keep the [current pins](../../package.json) for the four slices. Start with native controls and the [Discover page’s existing StyleX, `$state` and `$derived` pattern](../../src/routes/discover/+page.svelte). Evaluate framework upgrades separately.
+
+## What newer stable releases change
+
+- **Svelte 5.57.1 → [5.64.0](https://registry.npmjs.org/svelte/5.64.0).** The [changelog](https://github.com/sveltejs/svelte/blob/svelte%405.64.0/packages/svelte/CHANGELOG.md) adds explicit deep runes in 5.63 and `$derived.deep.by` in 5.64. Ordinary [`$state`](https://svelte.dev/docs/svelte/$state) already tracks nested plain objects and arrays. Keep editable pours there and calculate read-only ratios with [`$derived`](https://svelte.dev/docs/svelte/$derived).
+- **SvelteKit 3.1.1 → [3.7.0](https://registry.npmjs.org/@sveltejs%2fkit/3.7.0).** Svelte 5.62 [deprecated the element action directive](https://github.com/sveltejs/svelte/pull/19743). Kit 3.7 [adds attachment support for `enhance`](https://github.com/sveltejs/kit/pull/18090). On the pin use [`use:enhance` with POST page actions](https://svelte.dev/docs/kit/form-actions). Migrate the directive when upgrading both. The server action can stay.
+
+[Issue #3](https://github.com/BrandonTing/coffee_atlas/issues/3) specifies Vercel AI SDK Core and `@ai-sdk/openai` inside the server adapter. A complete, validated reply per submit fits [ADR 0002](../adr/0002-ai-integration-boundary.md). Neither AI SDK UI chat state nor UI SDK controls are required for that exchange.
+
+## Four slices in [issue order](https://github.com/BrandonTing/coffee_atlas/issues/3)
+
+1. **Conversation.** Submit one turn at a time to a Discover page action. Pass prior turns as untrusted context and extend the [description-only provider](../../src/lib/server/ai-provider.ts) behind the [trusted boundary](../adr/0002-ai-integration-boundary.md). Use a custom [enhancement callback](https://svelte.dev/docs/kit/form-actions) to append one reply and clear only successful input. Test two contextual replies in Taiwanese Traditional Chinese with original label wording intact.
+2. **Explanation.** Decode each claim with Effect Schema at the [provider boundary](../../src/lib/server/ai-provider.ts). Show its source beside it, including label, user, inference or unknown. Keep corrections separate from label text. Put optional teaching in [native disclosures](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-details-element). Test a missing roast and a disputed descriptor.
+3. **Recipe.** Keep one mounted draft alongside the conversation so opening the editor preserves chat position. Track deliberate edits separately and submit them together. Preserve raw strings with decimal input hints where invalid text matters because [numeric bindings](https://svelte.dev/docs/svelte/bind#input-bind:value) collapse blank and invalid values to `undefined`. Validate before replacing the draft. Test zero calls while typing, manual use after failure and the [iced example](https://github.com/BrandonTing/coffee_atlas/issues/3) with 10 g coffee, 160 g hot water, 60 g ice, a 160 g final pour target and ratios 1:16 and 1:22.
+4. **Photo.** Add a [file input](https://svelte.dev/docs/svelte/bind#input-bind:files) and [multipart encoding](https://svelte.dev/docs/kit/form-actions) to the same form. Accept a photo alone, validate size and type server-side and verify the selected model supports [image input](https://ai-sdk.dev/docs/foundations/prompts). Test explanation-only intent and an unreadable label that needs clarification.
+
+## Vercel Labs UI SDK
+
+Defer adoption. The [Svelte adapter beta.26](https://registry.npmjs.org/@ui-sdk%2fsvelte/0.1.0-beta.26) declares peers Svelte ≥5.33 and [core ^0.1.0-beta.26](https://registry.npmjs.org/@ui-sdk%2fcore/0.1.0-beta.26). The Svelte pin qualifies. [Number Input](https://ui-sdk.dev/docs/svelte/components/number-input) offers localized editing but clamps and snaps on commit, which can hide an invalid constraint. For example, type 18.3 g into a field configured for whole grams and blur it. The brewer should still see 18.3 and an error if only whole grams are permitted. Revisit [Slider](https://ui-sdk.dev/docs/svelte/components/slider) only if touch testing shows a need for temperature adjustment alongside precise entry.
+
+Source and package review only. Before adoption verify StyleX rendering, hydration, keyboard and touch on the Worker build. Retain [#3’s Emulate scenarios, mobile Playwright recovery and separate opt-in live smoke test](https://github.com/BrandonTing/coffee_atlas/issues/3).
