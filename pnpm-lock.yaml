@@ -193,6 +193,12 @@ importers:
       '@ai-sdk/openai':
         specifier: 4.0.141
         version: 4.0.141(zod@4.6.7)
+      '@fontsource/ibm-plex-mono':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/noto-serif-tc':
+        specifier: 6.0.1
+        version: 6.0.1
       '@stylexjs/stylex':
         specifier: 0.19.2
         version: 0.19.2
@@ -816,6 +822,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/ibm-plex-mono@6.0.1':
+    resolution: {integrity: sha512-toZqdB27XPNgxVFgI9Tb+plJW+bYpppIKFObbFZCG31Vf5RC3e5xvRK1n7vxTTVGf3Z7qfHvFmTZ/GaawWpY5w==}
+
+  '@fontsource/noto-serif-tc@6.0.1':
+    resolution: {integrity: sha512-NVTfVeyqO3tuDBJuXJKo8cnxdJ7LIFeOHa5du9/8r6P0lpLX41wRjz28w9vnHXgMxz5oeLCaSiwW7skGUv8D3A==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -3039,6 +3051,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/ibm-plex-mono@6.0.1': {}
+
+  '@fontsource/noto-serif-tc@6.0.1': {}
 
   '@img/colour@1.1.0': {}
 

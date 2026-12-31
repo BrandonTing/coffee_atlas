@@ -4,7 +4,6 @@
 
 	const styles = stylex.create({
 		title: {
-			fontFamily: 'Georgia, serif',
 			fontSize: 'clamp(1.75rem, 7vw, 2.5rem)',
 			lineHeight: 1.1,
 			margin: '1rem 0'
@@ -19,7 +18,8 @@
 			padding: '0.875rem'
 		},
 		label: {
-			fontFamily: 'monospace',
+			fontFamily: 'var(--font-mono)',
+			fontWeight: 600,
 			fontSize: '0.9375rem',
 			letterSpacing: '0.09em',
 			textTransform: 'uppercase',

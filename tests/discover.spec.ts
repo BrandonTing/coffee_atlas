@@ -153,3 +153,14 @@ test('the corrected variety stays in context past twelve exchanges', async ({ pa
 	await latest.getByText('品種', { exact: true }).tap();
 	await expect(latest.getByText('你的描述 · SL28')).toBeVisible();
 });
+
+test('Discover loads self-hosted heading and measurement fonts on mobile', async ({ page }) => {
+	await page.goto('/discover');
+	await expect(page.getByRole('heading', { name: '探索咖啡豆' })).toHaveCSS('font-family', /Noto Serif TC/);
+	await expect(page.getByRole('spinbutton', { name: '粉量 (g)' })).toHaveCSS('font-family', /IBM Plex Mono/);
+	const fonts = await page.evaluate(async () => {
+		await document.fonts.ready;
+		return [...document.fonts].filter(font => font.status === 'loaded').map(font => font.family);
+	});
+	expect(fonts).toEqual(expect.arrayContaining(['Noto Serif TC', 'IBM Plex Mono']));
+});

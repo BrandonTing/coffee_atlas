@@ -16,7 +16,6 @@
 		},
 		title: {
 			margin: '0.875rem 0 0',
-			fontFamily: 'Georgia, serif',
 			fontSize: 'clamp(2.125rem, 8vw, 3.75rem)',
 			lineHeight: 1.1
 		},
@@ -38,7 +37,8 @@
 			textDecoration: 'none'
 		},
 		label: {
-			fontFamily: 'monospace',
+			fontFamily: 'var(--font-mono)',
+			fontWeight: 600,
 			fontSize: '1rem',
 			textDecoration: {
 				default: 'none',

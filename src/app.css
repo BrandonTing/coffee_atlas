@@ -1,3 +1,7 @@
+:root {
+	--font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
 body {
 	margin: 0;
 	padding: clamp(0.75rem, 5vw, 2rem);
@@ -8,6 +12,20 @@ body {
 }
 
 @layer base {
+	h1, h2 {
+		font-family: 'Noto Serif TC', Georgia, serif;
+		font-weight: 700;
+	}
+
+	input[type='number'] {
+		font-family: var(--font-mono);
+		font-weight: 600;
+	}
+
+	textarea, button {
+		font-family: inherit;
+	}
+
 	a {
 		color: inherit;
 	}

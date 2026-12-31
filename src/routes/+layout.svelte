@@ -1,5 +1,7 @@
 <script lang="ts">
 	import * as stylex from '@stylexjs/stylex';
+	import '@fontsource/noto-serif-tc/700.css';
+	import '@fontsource/ibm-plex-mono/latin-600.css';
 	import '../app.css';
 
 	let { children } = $props();

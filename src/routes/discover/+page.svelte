@@ -31,12 +31,12 @@
 			backgroundColor: '#202b24',
 			color: '#ffdc96',
 			padding: '0.25rem 0.5rem',
-			fontFamily: 'monospace',
-			fontWeight: 700,
+			fontFamily: 'var(--font-mono)',
+			fontWeight: 600,
 			fontSize: '0.75rem',
 			textTransform: 'uppercase'
 		},
-		title: { fontFamily: 'Georgia, serif', fontSize: 'clamp(1.75rem, 7vw, 2.5rem)', lineHeight: 1.1, margin: '1rem 0 0.25rem' },
+		title: { fontSize: 'clamp(1.75rem, 7vw, 2.5rem)', lineHeight: 1.1, margin: '1rem 0 0.25rem' },
 		origin: { color: '#eec68b', fontSize: '0.875rem', margin: 0 },
 		description: { fontSize: '0.875rem', margin: '0.625rem 0 1rem' },
 		recipe: {
@@ -48,7 +48,7 @@
 			padding: '0.875rem',
 			boxShadow: '3px 3px #0d1814'
 		},
-		recipeTitle: { margin: '0 0 0.75rem', fontFamily: 'monospace', fontSize: '0.9375rem', letterSpacing: '0.09em', textTransform: 'uppercase' },
+		recipeTitle: { margin: '0 0 0.75rem', fontSize: '1.125rem' },
 		fields: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' },
 		label: { fontSize: '0.75rem', fontWeight: 700 },
 		input: {
@@ -65,7 +65,7 @@
 			color: '#2a2922',
 			fontSize: '1rem'
 		},
-		ratio: { display: 'block', color: '#344f3a', fontFamily: 'monospace', fontWeight: 700, marginBlockStart: '0.75rem' },
+		ratio: { display: 'block', color: '#344f3a', fontFamily: 'var(--font-mono)', fontWeight: 600, marginBlockStart: '0.75rem' },
 		tip: { margin: '0.625rem 0 0', fontSize: '0.8125rem' }
 	});
 </script>
