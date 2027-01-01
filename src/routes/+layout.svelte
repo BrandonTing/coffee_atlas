@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import * as stylex from '@stylexjs/stylex';
 	import '@fontsource/noto-serif-tc/700.css';
 	import '@fontsource/ibm-plex-mono/latin-600.css';
@@ -7,7 +8,7 @@
 	let { children } = $props();
 
 	if (import.meta.env.DEV) {
-		$effect(() => {
+		onMount(() => {
 			void import('virtual:stylex:runtime');
 		});
 	}
