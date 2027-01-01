@@ -1,3 +1,7 @@
+import { Schema } from 'effect';
+import { Recipe } from '../../lib/recipe';
+import { tick } from 'svelte';
+import { RecipeDraft } from './recipe.svelte';
 import { isHttpError } from '@sveltejs/kit';
 import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
@@ -30,7 +34,22 @@ function recoveryMessage(error: SubmissionError) {
 	}
 }
 
+// Local editing can validate a recipe while the chat composer is still empty.
+const preflight = Schema.toStandardSchemaV1(Schema.Struct({
+	recipe: Recipe, message: Schema.String, history: Schema.String, brewing: Schema.String
+}));
+
 export class Discovery {
+	constructor() {
+		$effect(() => {
+			// Revalidate after both keyboard changes and programmatic edits to pours.
+			void this.recipe.plan;
+			if (!this.pending) void discover.validate({ all: true, preflightOnly: true });
+		});
+	}
+
+	recipe = new RecipeDraft(discover.fields.recipe);
+	recipeError = $derived(discover.fields.recipe.allIssues()?.[0]?.message);
 	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();
 
@@ -49,19 +68,30 @@ export class Discovery {
 			.map(({ message, explanation }) => ({ message, explanation }));
 	});
 	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+	revising = $state(false);
+	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
+	composing = $derived(!!discover.fields.message.value() && !this.revising);
+	async revise() {
+		if (this.pending || this.composing || this.recipeError) return;
+		this.revising = true;
+		discover.fields.message.set('請依照我的修改重新調整配方。');
+		await tick();
+		discover.element?.requestSubmit();
+	}
+
 	messageInput = discover.fields.message.as('text');
 	pending = $derived(discover.pending > 0);
-	canSubmit = $derived(!this.pending && !!discover.fields.message.value()?.trim());
+	canSubmit = $derived(!this.pending && !this.recipeError && !!discover.fields.message.value()?.trim());
 
 	error = $derived.by(() => {
 		if (this.pending) return '';
 		if (this.#submissionError) return recoveryMessage(this.#submissionError);
-		if (discover.fields.allIssues()?.length) return '請確認對話內容，並輸入 1 到 2000 字。';
+		if (discover.fields.allIssues()?.length && !this.recipeError) return '請確認對話內容，並輸入 1 到 2000 字。';
 		const result = discover.result;
 		return result && 'error' in result ? result.error : '';
 	});
 
-	form = discover.enhance(async (form) => {
+	form = discover.preflight(preflight).enhance(async (form) => {
 		if (form.pending > 1) return;
 		this.#submissionError = undefined;
 		try {
@@ -72,6 +102,9 @@ export class Discovery {
 		}
 		if (form.result && 'turn' in form.result) {
 			this.turns.push(form.result.turn);
+			const { recipe, fixed } = form.result.turn;
+			if (recipe && fixed) this.recipe.apply(recipe, fixed);
+			this.revising = false;
 			form.fields.message.set('');
 		}
 	});

@@ -17,15 +17,51 @@ const rationale = {
 	brewing: '先固定粉水比，降溫後再比較甜感與茶香。'
 };
 
-function answer(id, textContains, explanation, claims = {}, notes = rationale) {
+const starter = {
+	dose: 15, water: 240, ice: 0, temperature: 92, grind: '中細', bloomSeconds: 35,
+	minSeconds: 150, maxSeconds: 190,
+	stages: [
+		{ target: 45, range: 70, level: 'A', agitation: '輕晃濾杯，讓粉層均勻濕潤' },
+		{ target: 140, range: 80, level: 'B', agitation: '穩定繞圈' },
+		{ target: 240, range: 50, level: 'B', agitation: '小圈慢注' }
+	],
+	reason: '先以 1:16 和中細研磨探索甜感。後段縮小注水範圍，觀察茶香是否更清晰。'
+};
+
+function answer(id, textContains, explanation, claims = {}, notes = rationale, recipe = null, overrides = []) {
 	return {
 		id, match: { textContains },
-		reply: [{ type: 'text', text: JSON.stringify({ explanation, claims: { ...unknownClaims, ...claims }, rationale: notes }) }]
+		reply: [{ type: 'text', text: JSON.stringify({ explanation, recipe, overrides, claims: { ...unknownClaims, ...claims }, rationale: notes }) }]
 	};
 }
 
 export async function startEmulator() {
+	const revised = {
+		...starter, dose: 18, water: 280,
+		stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 280 }],
+		reason: '等比例為 288 g。粉層更厚，先用 280 g 縮短尾段萃取，觀察澀感。'
+	};
 	const rules = [
+		answer('sweetness', '"message":"我想讓甜感更明顯"}', '試著分段注水。', labelClaims, rationale, {
+			...starter, stages: [starter.stages[0], { ...starter.stages[1], target: 100 },
+				{ ...starter.stages[1], target: 150 }, starter.stages[2]]
+		}),
+		// Simulate a stale reply trying to undo the most recent dose change.
+		answer('stale-dose', '"message":"水溫降低一度"}', '降低水溫。', labelClaims, rationale,
+			{ ...revised, temperature: 91 }, [{ field: 'dose', stage: null, quote: '18 g' }]),
+		answer('new-dose', '"message":"改用 20 g 沖煮"}', '改為 20 g。', labelClaims, rationale, {
+			...revised, dose: 20, water: 200, ice: 100, reason: '改用 20 g，維持冰沖並增加熱水。',
+			stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 200 }]
+		}, [{ field: 'dose', stage: null, quote: '改用 20 g' }]),
+		answer('iced', '"message":"改成冰沖"}', '改為冰沖。', labelClaims, rationale, {
+			...revised, water: 180, ice: 100, reason: '保留粉量，以冰快速降溫。',
+			stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 180 }]
+		}),
+		answer('removed-pour', '"stages":[[],["agitation"]]', '保留中心注水。', labelClaims, rationale, {
+			...starter, stages: [starter.stages[0], { ...starter.stages[2], range: 70, agitation: '改用中心注水' }],
+			reason: '保留中心注水，前段稍微擴大範圍，試著均勻浸濕粉層。'
+		}),
+		answer('revised', '"message":"請依照我的修改重新調整配方。"}', '已重新調整。', labelClaims, rationale, revised),
 		answer('invented-farm', '沒有莊園資料', '資料不足。', {
 			variety: labelClaims.variety,
 			farm: { source: 'label', value: 'Autumn Ridge' }
@@ -57,7 +93,7 @@ export async function startEmulator() {
 			history: [{ message: 'SL34，包裝寫 honey and black tea', explanation: '標示有 honey and black tea。' }],
 			message: '我偏好柑橘，怎麼喝？'
 		}), '先探索 SL34 的蜂蜜甜感與紅茶香，再留意柑橘酸質。', labelClaims),
-		answer('first', 'SL34，包裝寫 honey and black tea', '標示有 honey and black tea。', labelClaims)
+		answer('first', 'SL34，包裝寫 honey and black tea', '標示有 honey and black tea。', labelClaims, rationale, starter)
 	];
 	const emulator = await createEmulator({
 		service: 'ai', hostname: '127.0.0.1', port: 0, seed: { ai: { rules } }

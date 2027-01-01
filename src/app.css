@@ -35,3 +35,7 @@ a:focus-visible {
 	outline: 3px solid #b67931;
 	outline-offset: 4px;
 }
+
+body:has(dialog[open]) {
+	overflow: hidden;
+}
