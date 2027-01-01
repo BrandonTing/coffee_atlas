@@ -1,17 +1,26 @@
+import { hasDiscoveryInput } from '../discovery-input.ts';
+import { supportsClaim } from '../bean-evidence.ts';
+import { PackagePhoto } from '../package-photo.ts';
 import { preferences } from '../brew-preferences.ts';
 import { Context, Effect, Schema } from 'effect';
 import { Recipe, recipeKeys, overrideKeys, stageKeys } from '../recipe.ts';
 
-const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
+const message = Schema.Trim.check(Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
-const turn = Schema.Struct({ message, explanation });
-export type Turn = typeof turn.Type;
 
 export const claimFields = [
 	'bean', 'roaster', 'country', 'region', 'farm', 'variety', 'processing', 'roast', 'descriptors'
 ] as const;
-export const claimSources = ['label', 'user'] as const;
+export const claimSources = ['label', 'user', 'photo'] as const;
 const detail = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(500));
+const reading = Schema.Struct({ field: Schema.Literals(claimFields), value: detail });
+const turn = Schema.Struct({
+	message, explanation,
+	readings: Schema.optional(Schema.Array(reading).check(Schema.isMaxLength(claimFields.length)))
+}).check(Schema.makeFilter(({ message, readings }) => !!message || !!readings));
+export type Turn = typeof turn.Type;
+type Options = { photo?: File };
+
 const claim = Schema.Struct({
 	source: Schema.Literals(claimSources),
 	value: detail
@@ -30,10 +39,11 @@ export type Brewing = typeof context.Type & { readonly current: typeof Recipe.Ty
 
 export const submission = Schema.Struct({
 	message,
+	photo: Schema.optional(PackagePhoto),
 	recipe: Recipe,
 	brewing: Schema.fromJsonString(Schema.Struct({ ...context.fields, active: Schema.Boolean })),
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
-});
+}).check(Schema.makeFilter(({ message, photo }) => hasDiscoveryInput(message, photo)));
 
 const override = Schema.Struct({
 	field: Schema.Literals(overrideKeys),
@@ -52,7 +62,7 @@ export const BeanExplanation = Schema.Struct({
 	})
 });
 
-type Answer = typeof BeanExplanation.Type & { fixed?: Brewing['fixed'] };
+type Answer = typeof BeanExplanation.Type & { fixed?: Brewing['fixed']; readings?: Turn['readings'] };
 export type DiscoveryTurn = Turn & Answer;
 
 export class AIProvider extends Context.Service<
@@ -61,10 +71,12 @@ export class AIProvider extends Context.Service<
 		readonly explainBean: (
 			description: string,
 			history?: readonly Turn[],
-			brewing?: Brewing
+			brewing?: Brewing,
+			options?: Options
 		) => Effect.Effect<
 			Answer,
-			{ readonly _tag: 'InvalidAIResponse' }
+			{ readonly _tag: 'InvalidPhoto' }
+			| { readonly _tag: 'InvalidAIResponse' }
 			| { readonly _tag: 'AIProviderUnavailable' }
 			| { readonly _tag: 'RateLimited' }
 			| { readonly _tag: 'TimedOut' }
@@ -118,8 +130,7 @@ function reconcileEdits(brewing: Brewing, answer: Answer, message: string): Brew
 	return { fields: [...fields], stages };
 }
 
-export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing) {
-	const evidence = [message, ...history.map((turn) => turn.message)];
+export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing, options?: Options) {
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
 		Effect.flatMap((answer) => {
@@ -127,24 +138,31 @@ export function decodeExplanation(response: unknown, message: string, history: r
 			if (fixed === null) return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			// Check quoted wording only. Interpretation and user confirmation are separate.
 			const claims = { ...answer.claims };
+			const readings: (typeof reading.Type)[] = [];
 			for (const field of claimFields) {
 				const item = claims[field];
-				if (item && !evidence.some((text) => text.includes(item.value))) {
+				if (!item || history.some(turn => supportsClaim(turn, field, item))) continue;
+				if (item.source === 'photo' && options?.photo) {
+					// Keep the first supporting turn when another upload repeats a reading.
+					readings.push({ field, value: item.value });
+				} else if (item.source === 'photo' || !message.includes(item.value)) {
 					claims[field] = null;
 				}
 			}
-			return Effect.succeed({ ...answer, claims, ...(fixed && { fixed }) });
+			return Effect.succeed({
+				...answer, claims, ...(fixed && { fixed }), ...(options?.photo && { readings })
+			});
 		})
 	);
 }
 
 export function inMemoryProvider(
-	options: { response: unknown } | { unavailable: true }
+	stub: { response: unknown } | { unavailable: true }
 ) {
 	return AIProvider.of({
-		explainBean: (message, history = [], brewing) =>
-			'unavailable' in options
+		explainBean: (message, history = [], brewing, options) =>
+			'unavailable' in stub
 				? Effect.fail({ _tag: 'AIProviderUnavailable' as const })
-				: decodeExplanation(options.response, message, history, brewing)
+				: decodeExplanation(stub.response, message, history, brewing, options)
 	});
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sourceLabels } from '../../lib/bean-evidence';
 	import * as stylex from '@stylexjs/stylex';
 	import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 
@@ -39,7 +40,7 @@
 				<p {...stylex.attrs(styles.entry)}>
 					{#if claim}
 						<strong>{labels[field]}</strong>
-						<span>{claim.source === 'label' ? '包裝標示（轉述）' : '你的描述'} · {claim.value}</span>
+						<span>{sourceLabels[claim.source]} · {claim.value}</span>
 					{:else}
 						{labels[field]} · 未知
 					{/if}

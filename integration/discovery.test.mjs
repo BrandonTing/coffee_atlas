@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Effect } from 'effect';
@@ -122,4 +123,39 @@ test('the adapter sends the selected plan, edits and brewing preferences togethe
 	assert.equal(prompt.equipment.closure, 6);
 	assert.equal(next.recipe.dose, 18);
 	assert.match(next.recipe.reason, /288/);
+});
+
+test('photo-only discovery sends a real image part and follows up with readings only', async (t) => {
+	const bytes = readFileSync(new URL('../tests/fixtures/kenya.png', import.meta.url));
+	const photo = new File([bytes], 'private-name.png', { type: 'image/png' });
+	const send = globalThis.fetch;
+	const requests = [];
+	t.mock.method(globalThis, 'fetch', (url, init) => {
+		requests.push(JSON.parse(init.body));
+		return send(url, init);
+	});
+	const first = await Effect.runPromise(provider.explainBean('', [], undefined, { photo }));
+	const parts = requests[0].input.find(item => item.role === 'user').content;
+	assert.equal(parts.find(part => part.type === 'input_image')?.image_url, 'data:image/png;base64,' + bytes.toString('base64'));
+	assert.equal(requests[0].store, false);
+	assert.ok(!JSON.stringify(requests[0]).includes(photo.name));
+	assert.deepEqual(first.claims.country, { source: 'photo', value: 'Kenya' });
+	assert.equal(first.recipe.dose, 15);
+	const follow = await Effect.runPromise(provider.explainBean('產地呢？', [{
+		message: '', explanation: first.explanation, readings: [{ field: 'country', value: 'Kenya' }]
+	}]));
+	assert.equal(follow.claims.country.source, 'photo');
+	assert.ok(!JSON.stringify(requests[1]).includes('input_image'));
+});
+
+test('invalid or oversized photos fail before any provider request', async (t) => {
+	const fetch = t.mock.method(globalThis, 'fetch', () => { throw Error('unexpected request'); });
+	for (const photo of [
+		new File(['not a photo'], 'label.jpg', { type: 'image/jpeg' }),
+		new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' })
+	]) {
+		const error = await Effect.runPromise(Effect.flip(provider.explainBean('', [], undefined, { photo })));
+		assert.equal(error._tag, 'InvalidPhoto');
+	}
+	assert.equal(fetch.mock.callCount(), 0);
 });

@@ -41,7 +41,19 @@ export async function startEmulator() {
 		stages: [...starter.stages.slice(0, 2), { ...starter.stages[2], target: 280 }],
 		reason: '等比例為 288 g。粉層更厚，先用 280 g 縮短尾段萃取，觀察澀感。'
 	};
+	const photoClaims = { country: { source: 'photo', value: 'Kenya' } };
+	const unclear = {
+		origin: '產地標示不清。', variety: '品種未知。', processing: '處理法未知。',
+		roast: '焙度未知。', brewing: '需要更多豆款資訊。'
+	};
+	const photoNotes = {
+		...unclear, origin: 'Kenya 是國名，無法確定莊園。', brewing: '焙度未知，先試常用的粉水比。'
+	};
 	const rules = [
+		answer('unclear', '"message":"這張看得清楚嗎？"}', '標示看不清楚，可以補拍豆名或告訴我焙度嗎？', {}, unclear),
+		answer('photo-explanation', '"message":"只要介紹產地，不用配方。"}', '肯亞位於東非。', photoClaims, photoNotes),
+		answer('photo', '"hasPhoto":true', '照片上可讀到 Kenya。', photoClaims, photoNotes, starter),
+		answer('photo-follow', '"readings":[{"field":"country","value":"Kenya"}]', '照片上的 Kenya 是肯亞。', photoClaims, photoNotes),
 		answer('sweetness', '"message":"我想讓甜感更明顯"}', '試著分段注水。', labelClaims, rationale, {
 			...starter, stages: [starter.stages[0], { ...starter.stages[1], target: 100 },
 				{ ...starter.stages[1], target: 150 }, starter.stages[2]]
