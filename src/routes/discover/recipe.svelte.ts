@@ -1,11 +1,13 @@
 import { Equal } from 'effect';
 import type { Brewing } from '../../lib/server/ai-provider';
-import { discover } from './discover.remote';
+import { GrinderSetting } from './grinder.svelte';
+import { readDefaults } from '../../lib/brew-preferences';
 import type { Plan, recipeKeys, stageKeys } from '../../lib/recipe';
+import type { discover } from './discover.remote';
 
-type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
+type RecipeKey = typeof recipeKeys[number];
 type StageKey = typeof stageKeys[number];
-type DraftStage = Mutable<Plan['stages'][number]> & { fixed: StageKey[] };
+type DraftStage = Plan['stages'][number] & { fixed: StageKey[] };
 
 function draftFrom(plan: Plan, fixed: Brewing['fixed']['stages'] = []) {
 	return {
@@ -31,19 +33,27 @@ function manualExample(dose = 15, iced = false): Plan {
 	};
 }
 
+function ratio(dose: number, water: number) {
+	return dose > 0 && water > 0 ? '1:' + Number((water / dose).toFixed(2)) : '—';
+}
+
 export class RecipeDraft {
 	preferences = $state({ dose: 15, iced: false, dripper: '', flavor: '' });
 	storageNotice = $state('');
 	previous = $state.raw<Plan | null>(null);
 	#manual = $state.raw(manualExample());
-	controls = discover.fields.recipe;
+	readonly controls: typeof discover.fields.recipe;
+	readonly grinder = new GrinderSetting();
 
-	constructor() {
+	constructor(controls: typeof discover.fields.recipe) {
+		this.controls = controls;
 		this.controls.set(draftFrom(this.#manual));
 	}
 
 	// The form owns the values. Each seeded stage carries its local edit metadata.
-	plan = $derived(this.controls.value() as ReturnType<typeof draftFrom>);
+	plan = $derived.by(() => this.controls.value() as ReturnType<typeof draftFrom>);
+	hotRatio = $derived(ratio(this.plan.dose, this.plan.water));
+	totalRatio = $derived(ratio(this.plan.dose, this.plan.water + this.plan.ice));
 	proposed = $derived(this.previous !== null);
 	// Editing metadata belongs to the draft, outside the values compared with the baseline.
 	#values = $derived({
@@ -51,25 +61,24 @@ export class RecipeDraft {
 		stages: this.plan.stages.map(({ target, range, level, agitation }) => ({ target, range, level, agitation }))
 	});
 	edited = $derived(!Equal.equals(this.#values, this.previous ?? this.#manual));
-	fields = $state<Mutable<Brewing['fixed']['fields']>>([]);
-	active = $derived(this.proposed || this.edited || this.fields.length > 0 ||
+	fixedFields = $state<RecipeKey[]>([]);
+	active = $derived(this.proposed || this.edited || this.fixedFields.length > 0 ||
 		this.plan.stages.some(stage => stage.fixed.length > 0));
 
 	context(revise: boolean) {
 		return {
 			revise,
-			fixed: { fields: this.fields, stages: this.plan.stages.map(stage => stage.fixed) },
+			fixed: { fields: this.fixedFields, stages: this.plan.stages.map(stage => stage.fixed) },
 			preferences: this.preferences,
 			active: this.active,
 			previous: this.previous
 		};
 	}
 
-	async loadDefaults() {
+	loadDefaults() {
 		try {
 			const raw = localStorage.getItem(storageKey);
 			if (!raw) return;
-			const { readDefaults } = await import('../../lib/brew-preferences');
 			if (this.active) return;
 			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
@@ -93,12 +102,19 @@ export class RecipeDraft {
 
 	apply(recipe: Plan, fixed: Brewing['fixed']) {
 		this.previous = recipe;
-		this.fields = [...fixed.fields];
+		this.fixedFields = [...fixed.fields];
 		this.controls.set(draftFrom(recipe, fixed.stages));
 	}
 
-	pin(key: typeof recipeKeys[number]) {
-		if (!this.fields.includes(key)) this.fields.push(key);
+	adjustGrind(delta: -1 | 0 | 1) {
+		const setting = this.grinder.adjust(delta);
+		if (setting === undefined) return;
+		this.controls.grind.set(setting);
+		this.pin('grind');
+	}
+
+	pin(key: RecipeKey) {
+		if (!this.fixedFields.includes(key)) this.fixedFields.push(key);
 	}
 
 	pinStage(index: number, key: StageKey) {

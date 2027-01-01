@@ -48,7 +48,7 @@ export class Discovery {
 		});
 	}
 
-	recipe = new RecipeDraft();
+	recipe = new RecipeDraft(discover.fields.recipe);
 	recipeError = $derived(discover.fields.recipe.allIssues()?.[0]?.message);
 	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();

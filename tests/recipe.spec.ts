@@ -46,8 +46,6 @@ test('batch edits survive failure, then chat revises the same plan', async ({ pa
 	page.on('request', request => { if (request.url().includes('/remote/')) requests++; });
 	await editor.getByLabel('粉量 (g)').fill('18');
 	await editor.getByLabel('濾杯').fill('V60');
-	await editor.getByLabel('範圍').nth(1).selectOption('80');
-	await editor.getByLabel('起始水位').first().selectOption('B');
 	await editor.getByLabel('第 1 段累計').fill('250');
 	const submit = editor.getByRole('button', { name: '請 AI 調整配方' });
 	await expect(submit).toBeDisabled();
@@ -105,6 +103,12 @@ test('explicit device defaults and provisional grinder adjustments', async ({ pa
 	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
 	await editor.getByText('1Zpresso 刻度試算').tap();
 	await editor.getByLabel('圈數').fill('2');
+	await editor.getByLabel('數字格').fill('0');
+	await editor.getByLabel('小格數').fill('3');
+	await expect(editor.getByText('套用刻度')).toBeDisabled();
+	await editor.getByLabel('小格數').fill('0');
+	await expect(editor.getByText('細一格')).toBeDisabled();
+	await expect(editor.getByLabel('研磨度')).toHaveValue('中細');
 	await editor.getByLabel('數字格').fill('5');
 	await editor.getByLabel('小格數').fill('0');
 	await editor.getByText('細一格').tap();
@@ -150,6 +154,14 @@ test('restoring original values clears the modified heading but keeps explicit s
 	await dose.fill('15');
 	await expect(heading).toHaveText('AI 建議配方');
 	await expect(dose).toHaveAccessibleDescription('依你的設定保留');
+	const range = editor.getByLabel('範圍').nth(1);
+	const level = editor.getByLabel('起始水位').first();
+	await range.selectOption('95');
+	await level.selectOption('C');
+	await expect(heading).toHaveText('配方已修改');
+	await range.selectOption('80');
+	await level.selectOption('B');
+	await expect(heading).toHaveText('AI 建議配方');
 	const target = editor.getByLabel('第 1 段累計');
 	await target.fill('150');
 	await expect(heading).toHaveText('配方已修改');

@@ -9,26 +9,12 @@
 	const plan = $derived(draft.plan);
 	const controls = $derived(draft.controls);
 	const claims = $derived(discovery.turns.at(-1)?.claims);
-	onMount(() => { void draft.loadDefaults(); });
-	let turns = $state<number>();
-	let numbers = $state<number>();
-	let clicks = $state<number>();
-	const validSetting = $derived([turns, numbers, clicks].every(value =>
-		value !== undefined && Number.isSafeInteger(value) && value >= 0) && clicks! < equipment.stepsPerNumber);
-	function adjust(delta: number) {
-		if (!validSetting) return;
-		const steps = numbers! * equipment.stepsPerNumber + clicks! + delta;
-		if (steps < 0) return;
-		numbers = Math.floor(steps / equipment.stepsPerNumber);
-		clicks = steps % equipment.stepsPerNumber;
-		controls.grind.set(`${turns}圈 + ${numbers}數字 + ${clicks}小格`);
-		draft.pin('grind');
-	}
+	const grinder = $derived(draft.grinder);
 	let sheet: HTMLDialogElement;
+
+	onMount(() => draft.loadDefaults());
+
 	const levelNames = { A: '粉床快露出', B: '剩四分之一', C: '剩一半', D: '保持高水位' };
-	function ratio(input: number) {
-		return plan.dose > 0 && input > 0 ? '1:' + Number((input / plan.dose).toFixed(2)) : '—';
-	}
 
 	const styles = stylex.create({
 		dock: { position: 'sticky', bottom: 'max(0.5rem, env(safe-area-inset-bottom))', zIndex: 1 },
@@ -85,7 +71,7 @@
 	<button type="button" {...stylex.attrs(styles.button, styles.row, styles.open)} onclick={() => sheet.showModal()} aria-haspopup="dialog">
 		<strong>{draft.active ? '目前配方' : '手動建立配方'}</strong>
 		{#if draft.active}
-			<span {...stylex.attrs(styles.measurement)}>{plan.dose ?? '—'} g · {plan.ice > 0 ? '冰沖' : '熱沖'} · {ratio(plan.water)}</span>
+			<span {...stylex.attrs(styles.measurement)}>{plan.dose ?? '—'} g · {plan.ice > 0 ? '冰沖' : '熱沖'} · {draft.hotRatio}</span>
 		{/if}
 		<span {...stylex.attrs(styles.measurement)} aria-hidden="true">⌃</span>
 	</button>
@@ -103,27 +89,27 @@
 	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
 		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" {...controls.reason.as('text')}></textarea></label>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fields.includes('dose'))} step="0.1" oninput={() => draft.pin('dose')} {...controls.dose.as('number')} /></label>
-			<label {...stylex.attrs(styles.label)}>熱水量 (g)<input {...field(draft.fields.includes('water'))} {...controls.water.as('number')} oninput={event => draft.setWater(event.currentTarget.value === '' ? undefined : event.currentTarget.valueAsNumber)} /></label>
-			<label {...stylex.attrs(styles.label)}>冰量 (g)<input {...field(draft.fields.includes('ice'))} oninput={() => draft.pin('ice')} {...controls.ice.as('number')} /></label>
+			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fixedFields.includes('dose'))} step="0.1" oninput={() => draft.pin('dose')} {...controls.dose.as('number')} /></label>
+			<label {...stylex.attrs(styles.label)}>熱水量 (g)<input {...field(draft.fixedFields.includes('water'))} {...controls.water.as('number')} oninput={event => draft.setWater(event.currentTarget.value === '' ? undefined : event.currentTarget.valueAsNumber)} /></label>
+			<label {...stylex.attrs(styles.label)}>冰量 (g)<input {...field(draft.fixedFields.includes('ice'))} oninput={() => draft.pin('ice')} {...controls.ice.as('number')} /></label>
 		</div>
-		<output {...stylex.attrs(styles.measurement, styles.output)}>熱水粉水比 {ratio(plan.water)} · 總投入比 {ratio(plan.water + plan.ice)}</output>
+		<output {...stylex.attrs(styles.measurement, styles.output)}>熱水粉水比 {draft.hotRatio} · 總投入比 {draft.totalRatio}</output>
 		<small {...stylex.attrs(styles.label)}>冰量填 0 即為熱沖。投入量不等於實際飲品重量。</small>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>水溫 (°C)<input {...field(draft.fields.includes('temperature'))} oninput={() => draft.pin('temperature')} {...controls.temperature.as('number')} /></label>
-			<label {...stylex.attrs(styles.label, styles.wide)}>研磨度<input {...field(draft.fields.includes('grind'))} oninput={() => draft.pin('grind')} {...controls.grind.as('text')} maxlength="500" /></label>
+			<label {...stylex.attrs(styles.label)}>水溫 (°C)<input {...field(draft.fixedFields.includes('temperature'))} oninput={() => draft.pin('temperature')} {...controls.temperature.as('number')} /></label>
+			<label {...stylex.attrs(styles.label, styles.wide)}>研磨度<input {...field(draft.fixedFields.includes('grind'))} oninput={() => draft.pin('grind')} {...controls.grind.as('text')} maxlength="500" /></label>
 		</div>
 		<details>
 			<summary>1Zpresso 刻度試算</summary>
 			<small {...stylex.attrs(styles.label)}>從閉合讀數 {equipment.closure} 往粗計算，順時針變細。暫按每數字 {equipment.stepsPerNumber} 小格，型號及每圈格數待實機確認。僅供同圈試算，跨圈請手動重填。</small>
 			<div {...stylex.attrs(styles.grid)}>
-				<label {...stylex.attrs(styles.label)}>圈數<input {...stylex.attrs(styles.input)} type="number" bind:value={turns} /></label>
-				<label {...stylex.attrs(styles.label)}>數字格<input {...stylex.attrs(styles.input)} type="number" bind:value={numbers} /></label>
-				<label {...stylex.attrs(styles.label)}>小格數<input {...stylex.attrs(styles.input)} type="number" bind:value={clicks} /></label>
+				<label {...stylex.attrs(styles.label)}>圈數<input {...stylex.attrs(styles.input)} type="number" bind:value={grinder.turns} /></label>
+				<label {...stylex.attrs(styles.label)}>數字格<input {...stylex.attrs(styles.input)} type="number" bind:value={grinder.numbers} /></label>
+				<label {...stylex.attrs(styles.label)}>小格數<input {...stylex.attrs(styles.input)} type="number" bind:value={grinder.clicks} /></label>
 			</div>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!validSetting || (!numbers && !clicks)} onclick={() => adjust(-1)}>細一格</button>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!validSetting} onclick={() => adjust(0)}>套用刻度</button>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!validSetting} onclick={() => adjust(1)}>粗一格</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.canAdjustFiner} onclick={() => draft.adjustGrind(-1)}>細一格</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => draft.adjustGrind(0)}>套用刻度</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => draft.adjustGrind(1)}>粗一格</button>
 		</details>
 		<label {...stylex.attrs(styles.label)}>濾杯<input {...stylex.attrs(styles.input)} maxlength="120" placeholder="尚未指定" bind:value={draft.preferences.dripper} /></label>
 		<label {...stylex.attrs(styles.label)}>風味目標<input {...stylex.attrs(styles.input)} maxlength="120" placeholder="先探索豆子特色" bind:value={draft.preferences.flavor} /></label>
@@ -151,7 +137,7 @@
 					</label>
 					{#if i === 0}
 						<input {...inputs.level.as('hidden', stage.level)} />
-						<label {...stylex.attrs(styles.label)}>悶蒸秒數<input {...field(draft.fields.includes('bloomSeconds'))} oninput={() => draft.pin('bloomSeconds')} {...controls.bloomSeconds.as('number')} /></label>
+						<label {...stylex.attrs(styles.label)}>悶蒸秒數<input {...field(draft.fixedFields.includes('bloomSeconds'))} oninput={() => draft.pin('bloomSeconds')} {...controls.bloomSeconds.as('number')} /></label>
 					{:else}
 						<label {...stylex.attrs(styles.label)}>起始水位<select {...field(retained.includes('level'))} oninput={() => draft.pinStage(i, 'level')} {...inputs.level.as('select')}>
 							{#each levels as code}<option value={code}>{code} {levelNames[code]}</option>{/each}
@@ -167,8 +153,8 @@
 		<button type="button" {...stylex.attrs(styles.button)} disabled={plan.stages.length >= 10} onclick={() => draft.addPour()}>＋ 增加一段注水</button>
 		<h3 {...stylex.attrs(styles.title, styles.section)}>預計滴完時間</h3>
 		<div {...stylex.attrs(styles.grid)}>
-			<label {...stylex.attrs(styles.label)}>最短 (秒)<input {...field(draft.fields.includes('minSeconds'))} oninput={() => draft.pin('minSeconds')} {...controls.minSeconds.as('number')} /></label>
-			<label {...stylex.attrs(styles.label)}>最長 (秒)<input {...field(draft.fields.includes('maxSeconds'))} oninput={() => draft.pin('maxSeconds')} {...controls.maxSeconds.as('number')} /></label>
+			<label {...stylex.attrs(styles.label)}>最短 (秒)<input {...field(draft.fixedFields.includes('minSeconds'))} oninput={() => draft.pin('minSeconds')} {...controls.minSeconds.as('number')} /></label>
+			<label {...stylex.attrs(styles.label)}>最長 (秒)<input {...field(draft.fixedFields.includes('maxSeconds'))} oninput={() => draft.pin('maxSeconds')} {...controls.maxSeconds.as('number')} /></label>
 		</div>
 	</fieldset>
 	{#if discovery.recipeError}<p {...stylex.attrs(styles.alert)} role="alert">{discovery.recipeError}</p>{/if}
