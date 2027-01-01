@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sourceLabels } from '../../lib/package-photo';
 	import * as stylex from '@stylexjs/stylex';
 	import { onMount } from 'svelte';
 	import { equipment, levels, ranges } from '../../lib/recipe';
@@ -84,7 +85,7 @@
 	</header>
 	{#if claims}
 		<p>{[claims.bean, claims.country, claims.variety, claims.processing, claims.roast]
-			.map(item => item && (item.source === 'label' ? '包裝標示（轉述）' : '你的描述') + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
+			.map(item => item && sourceLabels[item.source] + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
 	{/if}
 	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
 		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" {...controls.reason.as('text')}></textarea></label>

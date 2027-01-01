@@ -216,3 +216,20 @@ test('chat can set the pour count and later reopen it without losing the edited 
 	}));
 	assert.deepEqual(next.fixed, { fields: [], stages: [[], ['range']] });
 });
+
+test('photo readings stay unconfirmed and only carry forward for the same field', async () => {
+	const country = { source: 'photo', value: 'Kenya' };
+	const provider = inMemoryProvider({ response: {
+		...partialBean, recipe: proposal, claims: { ...partialBean.claims, country }
+	} });
+	const photo = new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')], 'bag.png', { type: 'image/png' });
+	const first = await Effect.runPromise(provider.explainBean('', [], undefined, { photo, explainOnly: true }));
+	assert.deepEqual(first.claims.country, country);
+	assert.equal(first.claims.variety, null);
+	assert.equal(first.recipe, null);
+	const follow = (field: 'country' | 'farm') => Effect.runPromise(provider.explainBean('還有呢？', [
+		{ message: '', explanation: first.explanation, readings: [{ field, value: 'Kenya' }] }
+	]));
+	assert.deepEqual((await follow('country')).claims.country, country);
+	assert.equal((await follow('farm')).claims.country, null);
+});
