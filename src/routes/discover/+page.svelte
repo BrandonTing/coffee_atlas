@@ -91,12 +91,12 @@
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆包裝照片
 			<input bind:this={discovery.photoElement} {...discovery.photoInput} {...stylex.attrs(styles.attachment)} accept={photoTypes.join(',')}
-				disabled={discovery.pending} onchange={() => discovery.revising = false} />
+				disabled={discovery.pending} oninput={discovery.validate} onchange={() => discovery.revising = false} />
 		</label>
 		<small>JPEG、PNG 或 WebP，最多 8 MB。送出時照片會傳至 OpenAI。</small>
 		{#if discovery.photo}
 			<button type="button" {...stylex.attrs(styles.attachment)} disabled={discovery.pending}
-				onclick={() => discovery.removePhoto()}>移除照片</button>
+				onclick={() => { discovery.removePhoto(); discovery.validate(); }}>移除照片</button>
 		{/if}
 		{#if discovery.recipeError}<p role="alert">請先修正目前配方。{discovery.recipeError}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}

@@ -111,7 +111,10 @@ test('explicit device defaults and provisional grinder adjustments', async ({ pa
 	await expect(editor.getByLabel('研磨度')).toHaveValue('中細');
 	await editor.getByLabel('數字格').fill('5');
 	await editor.getByLabel('小格數').fill('0');
+	await editor.getByLabel('研磨度').fill('');
+	await expect(editor.getByRole('alert')).toContainText('請填寫研磨度');
 	await editor.getByText('細一格').tap();
+	await expect(editor.getByRole('alert')).toHaveCount(0);
 	await editor.getByText('細一格').tap();
 	await expect(editor.getByLabel('研磨度')).toHaveValue('2圈 + 4數字 + 1小格');
 });

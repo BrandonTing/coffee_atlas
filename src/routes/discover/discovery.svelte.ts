@@ -43,13 +43,8 @@ const preflight = Schema.toStandardSchemaV1(Schema.Struct({
 }));
 
 export class Discovery {
-	constructor() {
-		$effect(() => {
-			// Revalidate after both keyboard changes and programmatic edits to pours.
-			void this.recipe.plan;
-			void this.photo;
-			if (!this.pending) void discover.validate({ all: true, preflightOnly: true });
-		});
+	validate() {
+		void discover.validate({ all: true, preflightOnly: true });
 	}
 
 	recipe = new RecipeDraft(discover.fields.recipe);

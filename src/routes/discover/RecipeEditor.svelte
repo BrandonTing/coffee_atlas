@@ -13,7 +13,16 @@
 	const grinder = $derived(draft.grinder);
 	let sheet: HTMLDialogElement;
 
-	onMount(() => draft.loadDefaults());
+	onMount(() => {
+		draft.loadDefaults();
+		discovery.validate();
+	});
+
+	// Programmatic field changes do not emit input events.
+	function edit(change: () => void) {
+		change();
+		discovery.validate();
+	}
 
 	const levelNames = { A: '粉床快露出', B: '剩四分之一', C: '剩一半', D: '保持高水位' };
 
@@ -87,7 +96,7 @@
 		<p>{[claims.bean, claims.country, claims.variety, claims.processing, claims.roast]
 			.map(item => item && sourceLabels[item.source] + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
 	{/if}
-	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
+	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending} oninput={discovery.validate}>
 		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" {...controls.reason.as('text')}></textarea></label>
 		<div {...stylex.attrs(styles.grid)}>
 			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fixedFields.includes('dose'))} step="0.1" oninput={() => draft.pin('dose')} {...controls.dose.as('number')} /></label>
@@ -108,9 +117,9 @@
 				<label {...stylex.attrs(styles.label)}>數字格<input {...stylex.attrs(styles.input)} type="number" bind:value={grinder.numbers} /></label>
 				<label {...stylex.attrs(styles.label)}>小格數<input {...stylex.attrs(styles.input)} type="number" bind:value={grinder.clicks} /></label>
 			</div>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.canAdjustFiner} onclick={() => draft.adjustGrind(-1)}>細一格</button>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => draft.adjustGrind(0)}>套用刻度</button>
-			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => draft.adjustGrind(1)}>粗一格</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.canAdjustFiner} onclick={() => edit(() => draft.adjustGrind(-1))}>細一格</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => edit(() => draft.adjustGrind(0))}>套用刻度</button>
+			<button type="button" {...stylex.attrs(styles.button)} disabled={!grinder.valid} onclick={() => edit(() => draft.adjustGrind(1))}>粗一格</button>
 		</details>
 		<label {...stylex.attrs(styles.label)}>濾杯<input {...stylex.attrs(styles.input)} maxlength="120" placeholder="尚未指定" bind:value={draft.preferences.dripper} /></label>
 		<label {...stylex.attrs(styles.label)}>風味目標<input {...stylex.attrs(styles.input)} maxlength="120" placeholder="先探索豆子特色" bind:value={draft.preferences.flavor} /></label>
@@ -147,11 +156,11 @@
 				</div>
 				<label {...stylex.attrs(styles.label)}>擾動方式<input {...field(retained.includes('agitation'))} oninput={() => draft.pinStage(i, 'agitation')} {...inputs.agitation.as('text')} maxlength="500" /></label>
 				{#if i && !last}
-					<button type="button" {...stylex.attrs(styles.button)} onclick={() => draft.removePour(i)}>移除第 {i} 段</button>
+					<button type="button" {...stylex.attrs(styles.button)} onclick={() => edit(() => draft.removePour(i))}>移除第 {i} 段</button>
 				{/if}
 			</div>
 		{/each}
-		<button type="button" {...stylex.attrs(styles.button)} disabled={plan.stages.length >= 10} onclick={() => draft.addPour()}>＋ 增加一段注水</button>
+		<button type="button" {...stylex.attrs(styles.button)} disabled={plan.stages.length >= 10} onclick={() => edit(() => draft.addPour())}>＋ 增加一段注水</button>
 		<h3 {...stylex.attrs(styles.title, styles.section)}>預計滴完時間</h3>
 		<div {...stylex.attrs(styles.grid)}>
 			<label {...stylex.attrs(styles.label)}>最短 (秒)<input {...field(draft.fixedFields.includes('minSeconds'))} oninput={() => draft.pin('minSeconds')} {...controls.minSeconds.as('number')} /></label>
