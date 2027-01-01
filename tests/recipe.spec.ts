@@ -216,3 +216,41 @@ test('offline preflight marks the invalid field and clears errors after correcti
 	await editor.getByLabel('最長 (秒)').fill('220');
 	await expect(editor.getByRole('alert')).toHaveCount(0);
 });
+
+test('invalid device preferences fall back to defaults and can be replaced', async ({ page }) => {
+	await page.goto('/discover');
+	await page.evaluate(() => localStorage.setItem('coffee-atlas.brew-defaults.v1',
+		JSON.stringify({ dose: 0, iced: true, dripper: 'V60', flavor: '' })));
+	await page.reload();
+	await page.getByText('手動建立配方').tap();
+	const editor = page.getByRole('dialog');
+	await expect(editor).toContainText('儲存的設定格式有誤，已使用預設值。');
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('15');
+	await expect(editor.getByLabel('濾杯')).toHaveValue('');
+	await editor.getByLabel('粉量 (g)').fill('17');
+	await editor.getByText('儲存為此裝置預設').tap();
+	await expect(editor).toContainText('已儲存粉量');
+	await page.reload();
+	await page.getByText('手動建立配方').tap();
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('17');
+});
+
+test('blocked browser storage keeps preferences usable for this conversation', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(window, 'localStorage', {
+			get() { throw new DOMException('Storage denied', 'SecurityError'); }
+		});
+	});
+	await page.goto('/discover');
+	await page.getByText('手動建立配方').tap();
+	const editor = page.getByRole('dialog');
+	await expect(editor).toContainText('無法讀取此裝置的預設。');
+	await editor.getByLabel('粉量 (g)').fill('18');
+	await editor.getByLabel('濾杯').fill('V60');
+	await editor.getByText('儲存為此裝置預設').tap();
+	await expect(editor).toContainText('無法儲存，設定只用於本次對話。');
+	await editor.getByText('收合配方').tap();
+	await page.getByRole('button', { name: /目前配方/ }).tap();
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('18');
+	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
+});

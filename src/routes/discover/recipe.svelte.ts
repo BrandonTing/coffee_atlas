@@ -1,7 +1,7 @@
-import { Equal } from 'effect';
+import { Effect, Equal, Result } from 'effect';
 import type { Brewing } from '../../lib/server/ai-provider';
 import { GrinderSetting } from './grinder.svelte';
-import { readDefaults } from '../../lib/brew-preferences';
+import { loadPreferences, savePreferences } from '../../lib/brew-preferences';
 import type { Plan, recipeKeys, stageKeys } from '../../lib/recipe';
 import type { discover } from './discover.remote';
 
@@ -15,8 +15,6 @@ function draftFrom(plan: Plan, fixed: Brewing['fixed']['stages'] = []) {
 		stages: plan.stages.map((stage, i): DraftStage => ({ ...stage, fixed: [...(fixed[i] ?? [])] }))
 	};
 }
-
-const storageKey = 'coffee-atlas.brew-defaults.v1';
 
 // Offline example only. The first AI proposal starts without a previous recipe.
 function manualExample(dose = 15, iced = false): Plan {
@@ -76,28 +74,27 @@ export class RecipeDraft {
 	}
 
 	loadDefaults() {
-		try {
-			const raw = localStorage.getItem(storageKey);
-			if (!raw) return;
-			if (this.active) return;
-			const { dose, iced, dripper, flavor } = readDefaults(raw);
-			this.preferences = { dose, iced, dripper, flavor };
-			this.#manual = manualExample(dose, iced);
-			this.controls.set(draftFrom(this.#manual));
-		} catch {
-			this.storageNotice = '無法讀取此裝置的預設。';
+		if (this.active) return;
+		const result = Effect.runSync(Effect.result(loadPreferences));
+		if (Result.isFailure(result)) {
+			this.storageNotice = result.failure._tag === 'SchemaError'
+				? '儲存的設定格式有誤，已使用預設值。'
+				: '無法讀取此裝置的預設。';
+			return;
 		}
+		if (!result.success) return;
+		this.preferences = { ...result.success };
+		this.#manual = manualExample(this.preferences.dose, this.preferences.iced);
+		this.controls.set(draftFrom(this.#manual));
 	}
 
 	saveDefaults() {
 		this.preferences.dose = this.plan.dose;
 		this.preferences.iced = this.plan.ice > 0;
-		try {
-			localStorage.setItem(storageKey, JSON.stringify(this.preferences));
-			this.storageNotice = '已儲存粉量、冰熱偏好、濾杯和風味目標。';
-		} catch {
-			this.storageNotice = '無法儲存，設定只用於本次對話。';
-		}
+		this.storageNotice = Effect.runSync(savePreferences(this.preferences).pipe(Effect.match({
+			onSuccess: () => '已儲存粉量、冰熱偏好、濾杯和風味目標。',
+			onFailure: () => '無法儲存，設定只用於本次對話。'
+		})));
 	}
 
 	apply(recipe: Plan, fixed: Brewing['fixed']) {
