@@ -4,11 +4,12 @@ import { Effect, Schema } from 'effect';
 import { submission } from '../../lib/server/ai-provider';
 import { openAIProvider } from '../../lib/server/openai';
 
-export const discover = form(Schema.toStandardSchemaV1(submission), async ({ message, history, brewing }) => {
+export const discover = form(Schema.toStandardSchemaV1(submission), async ({ message, history, recipe, brewing }) => {
+	const { active, ...context } = brewing;
 	const { platform } = getRequestEvent();
 	const env = platform?.env ?? (import.meta.env.DEV ? { OPENAI_API_KEY, OPENAI_MODEL } : {});
 	const provider = openAIProvider(env);
-	return Effect.runPromise(provider.explainBean(message, history, brewing).pipe(Effect.match({
+	return Effect.runPromise(provider.explainBean(message, history, { ...context, current: active || context.revise ? recipe : null }).pipe(Effect.match({
 		onFailure: ({ _tag }) => {
 			if (_tag === 'RateLimited') return { error: '目前提問次數已達上限，請稍後重試。' };
 			const error = _tag === 'ProviderNotConfigured'

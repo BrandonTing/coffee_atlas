@@ -78,7 +78,7 @@ test('submission failures show safe recovery messages and preserve the draft', a
 	await page.goto('/discover');
 	const composer = page.getByRole('textbox', { name: '咖啡豆描述或問題' });
 	await composer.fill('SL34，包裝寫 honey and black tea');
-	const button = page.locator('form').getByRole('button');
+	const button = page.locator('form button[type=submit]');
 	await expect(button).toBeEnabled();
 	for (const [status, message] of [
 		[401, '無法驗證這次請求，請確認存取權限後重試。'],

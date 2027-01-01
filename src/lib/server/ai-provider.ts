@@ -17,8 +17,8 @@ const claim = Schema.Struct({
 	value: detail
 });
 
-const brewing = Schema.Struct({
-	previous: Schema.NullOr(Recipe), current: Schema.NullOr(Recipe), revise: Schema.Boolean,
+const context = Schema.Struct({
+	previous: Schema.NullOr(Recipe), revise: Schema.Boolean,
 	preferences,
 	fixed: Schema.Struct({
 		fields: Schema.Array(Schema.Literals(recipeKeys)).check(Schema.isMaxLength(recipeKeys.length)),
@@ -26,11 +26,12 @@ const brewing = Schema.Struct({
 			.check(Schema.isMaxLength(10))
 	})
 });
-export type Brewing = typeof brewing.Type;
+export type Brewing = typeof context.Type & { readonly current: typeof Recipe.Type | null };
 
 export const submission = Schema.Struct({
 	message,
-	brewing: Schema.fromJsonString(brewing),
+	recipe: Recipe,
+	brewing: Schema.fromJsonString(Schema.Struct({ ...context.fields, active: Schema.Boolean })),
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
 });
 

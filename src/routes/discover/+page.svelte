@@ -62,20 +62,21 @@
 	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
 <h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
-<section lang="zh-TW" aria-label="咖啡豆對話">
-	<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
-	<div aria-live="polite">
-		{#each discovery.turns as turn}
-			<article {...stylex.attrs(styles.turn)}>
-				<strong {...stylex.attrs(styles.origin)}>你</strong>
-				<p>{turn.message}</p>
-				<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
-				<p>{turn.explanation}</p>
-				<BeanDetails {turn} />
-			</article>
-		{/each}
-	</div>
-	<form {...discovery.form}>
+<form {...discovery.form} novalidate>
+	<section lang="zh-TW" aria-label="咖啡豆對話">
+		<p {...stylex.attrs(styles.description)}>把包裝上的文字或你想了解的風味告訴我。我們一起看看這支豆子有哪些特色。</p>
+		<div aria-live="polite">
+			{#each discovery.turns as turn}
+				<article {...stylex.attrs(styles.turn)}>
+					<strong {...stylex.attrs(styles.origin)}>你</strong>
+					<p>{turn.message}</p>
+					<strong {...stylex.attrs(styles.origin)}>AI 解說 · 風味推測供參考</strong>
+					<p>{turn.explanation}</p>
+					<BeanDetails {turn} />
+				</article>
+			{/each}
+		</div>
+
 		<input {...discovery.historyInput} />
 		<input {...discovery.brewingInput} />
 		<label {...stylex.attrs(styles.label)}>
@@ -84,11 +85,11 @@
 				placeholder={discovery.turns.length ? '想再問點什麼？也可以直接更正豆子資訊。' : '例如：肯亞 SL34，包裝寫著 honey and black tea'}
 				oninput={() => discovery.revising = false} readonly={discovery.pending}></textarea>
 		</label>
-		{#if discovery.recipe.issue}<p role="alert">請先修正目前配方。{discovery.recipe.issue}</p>{/if}
+		{#if discovery.recipeError}<p role="alert">請先修正目前配方。{discovery.recipeError}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
-		<button {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
+		<button type="submit" {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
 			{discovery.pending ? '正在整理…' : discovery.error ? '重試' : '送出'}
 		</button>
-	</form>
-</section>
-<RecipeEditor {discovery} />
+	</section>
+	<RecipeEditor {discovery} />
+</form>

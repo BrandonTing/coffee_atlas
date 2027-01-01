@@ -1,4 +1,4 @@
-import { Result, Schema, SchemaIssue } from 'effect';
+import { Schema } from 'effect';
 
 export const equipment = {
 	grinder: '1Zpresso', model: null, closure: 6, clockwise: 'finer',
@@ -39,7 +39,7 @@ const PourStage = Schema.Struct({
 	agitation: description(500, '請填寫每段擾動方式。')
 });
 
-const Pours = Schema.Array(PourStage).check(
+const Pours = Schema.mutable(Schema.Array(PourStage)).check(
 	Schema.isBetweenLength(2, 10, { message: '需要悶蒸與 1–9 段主注水。' }),
 	Schema.makeFilter(stages => {
 		const index = stages.findIndex((stage, i) => i > 0 && stage.target <= stages[i - 1].target);
@@ -70,11 +70,3 @@ export const Recipe = Schema.Struct({
 );
 
 export type Plan = typeof Recipe.Type;
-
-const decode = Schema.decodeUnknownResult(Recipe);
-const format = SchemaIssue.makeFormatterStandardSchemaV1();
-
-export function recipeIssue(plan: Plan) {
-	const result = decode(plan);
-	return Result.isFailure(result) ? format(result.failure.issue).issues[0]?.message : undefined;
-}

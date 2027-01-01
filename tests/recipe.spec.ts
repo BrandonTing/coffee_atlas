@@ -46,6 +46,8 @@ test('batch edits survive failure, then chat revises the same plan', async ({ pa
 	page.on('request', request => { if (request.url().includes('/remote/')) requests++; });
 	await editor.getByLabel('粉量 (g)').fill('18');
 	await editor.getByLabel('濾杯').fill('V60');
+	await editor.getByLabel('範圍').nth(1).selectOption('80');
+	await editor.getByLabel('起始水位').first().selectOption('B');
 	await editor.getByLabel('第 1 段累計').fill('250');
 	const submit = editor.getByRole('button', { name: '請 AI 調整配方' });
 	await expect(submit).toBeDisabled();
@@ -175,4 +177,30 @@ test('a protected target follows its pour while chat can change the count', asyn
 	await page.getByRole('textbox').fill('我想讓甜感更明顯');
 	await page.getByRole('button', { name: '送出' }).tap();
 	await expect(page.getByRole('alert')).toContainText('暫時無法回答');
+});
+
+test('offline preflight marks the invalid field and clears errors after corrections', async ({ page }) => {
+	await page.goto('/discover');
+	await page.getByText('手動建立配方').tap();
+	const editor = page.getByRole('dialog');
+	await page.context().setOffline(true);
+	const dose = editor.getByLabel('粉量 (g)');
+	const submit = editor.getByRole('button', { name: '請 AI 調整配方' });
+	await dose.fill('');
+	await expect(dose).toHaveAttribute('aria-invalid', 'true');
+	await expect(editor.getByRole('alert')).toContainText('粉量請填');
+	await expect(submit).toBeDisabled();
+	await dose.fill('15');
+	await expect(editor.getByRole('alert')).toHaveCount(0);
+	const target = editor.getByLabel('第 1 段累計');
+	await target.fill('10');
+	await expect(target).toHaveAttribute('aria-invalid', 'true');
+	await expect(editor.getByRole('alert')).toContainText('每段累計水量');
+	await editor.getByText('移除第 1 段').tap();
+	await expect(editor.getByRole('alert')).toHaveCount(0);
+	await expect(submit).toBeEnabled();
+	await editor.getByLabel('最短 (秒)').fill('200');
+	await expect(editor.getByLabel('最長 (秒)')).toHaveAttribute('aria-invalid', 'true');
+	await editor.getByLabel('最長 (秒)').fill('220');
+	await expect(editor.getByRole('alert')).toHaveCount(0);
 });

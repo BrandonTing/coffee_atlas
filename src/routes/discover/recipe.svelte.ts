@@ -1,6 +1,7 @@
 import { Equal } from 'effect';
 import type { Brewing } from '../../lib/server/ai-provider';
-import { recipeIssue, type Plan, type recipeKeys, type stageKeys } from '../../lib/recipe';
+import { discover } from './discover.remote';
+import type { Plan, recipeKeys, stageKeys } from '../../lib/recipe';
 
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 type StageKey = typeof stageKeys[number];
@@ -35,7 +36,14 @@ export class RecipeDraft {
 	storageNotice = $state('');
 	previous = $state.raw<Plan | null>(null);
 	#manual = $state.raw(manualExample());
-	plan = $state(draftFrom(this.#manual));
+	controls = discover.fields.recipe;
+
+	constructor() {
+		this.controls.set(draftFrom(this.#manual));
+	}
+
+	// The form owns the values. Each seeded stage carries its local edit metadata.
+	plan = $derived(this.controls.value() as ReturnType<typeof draftFrom>);
 	proposed = $derived(this.previous !== null);
 	// Editing metadata belongs to the draft, outside the values compared with the baseline.
 	#values = $derived({
@@ -47,17 +55,12 @@ export class RecipeDraft {
 	active = $derived(this.proposed || this.edited || this.fields.length > 0 ||
 		this.plan.stages.some(stage => stage.fixed.length > 0));
 
-	context(revise: boolean): Brewing {
+	context(revise: boolean) {
 		return {
 			revise,
 			fixed: { fields: this.fields, stages: this.plan.stages.map(stage => stage.fixed) },
 			preferences: this.preferences,
-			current: this.active || revise ? {
-				...this.#values,
-				grind: this.plan.grind.trim(),
-				reason: this.plan.reason.trim(),
-				stages: this.#values.stages.map(stage => ({ ...stage, agitation: stage.agitation.trim() }))
-			} : null,
+			active: this.active,
 			previous: this.previous
 		};
 	}
@@ -71,7 +74,7 @@ export class RecipeDraft {
 			const { dose, iced, dripper, flavor } = readDefaults(raw);
 			this.preferences = { dose, iced, dripper, flavor };
 			this.#manual = manualExample(dose, iced);
-			this.plan = draftFrom(this.#manual);
+			this.controls.set(draftFrom(this.#manual));
 		} catch {
 			this.storageNotice = '無法讀取此裝置的預設。';
 		}
@@ -87,38 +90,39 @@ export class RecipeDraft {
 			this.storageNotice = '無法儲存，設定只用於本次對話。';
 		}
 	}
-	issue = $derived(recipeIssue(this.plan));
 
 	apply(recipe: Plan, fixed: Brewing['fixed']) {
 		this.previous = recipe;
 		this.fields = [...fixed.fields];
-		this.plan = draftFrom(recipe, fixed.stages);
+		this.controls.set(draftFrom(recipe, fixed.stages));
 	}
 
 	pin(key: typeof recipeKeys[number]) {
 		if (!this.fields.includes(key)) this.fields.push(key);
 	}
 
-	pinStage(stage: DraftStage, key: StageKey) {
-		if (!stage.fixed.includes(key)) stage.fixed.push(key);
+	pinStage(index: number, key: StageKey) {
+		const stage = this.plan.stages[index];
+		if (stage.fixed.includes(key)) return;
+		const updated = { ...stage, fixed: [...stage.fixed, key] };
+		this.controls.stages[index].set(updated);
 	}
 
 	removePour(index: number) {
-		this.plan.stages.splice(index, 1);
+		this.controls.stages.set(this.plan.stages.toSpliced(index, 1));
 		this.pin('pours');
 	}
 
-	setWater(water: number) {
+	setWater(water: number | undefined) {
 		this.pin('water');
-		this.plan.water = water;
-		this.plan.stages[this.plan.stages.length - 1].target = water;
+		this.controls.stages[this.plan.stages.length - 1].target.set(water);
 	}
 
 	addPour() {
 		const stages = this.plan.stages;
 		const last = stages[stages.length - 1];
 		const target = Math.floor((stages[stages.length - 2].target + last.target) / 2);
-		stages.splice(-1, 0, { ...last, target, fixed: [] });
+		this.controls.stages.set(stages.toSpliced(-1, 0, { ...last, target, fixed: [] }));
 		this.pin('pours');
 	}
 }
