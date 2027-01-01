@@ -96,7 +96,7 @@
 		<p>{[claims.bean, claims.country, claims.variety, claims.processing, claims.roast]
 			.map(item => item && sourceLabels[item.source] + ' · ' + item.value).filter(Boolean).join(' · ') || '豆款未明'}</p>
 	{/if}
-	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending} oninput={discovery.validate}>
+	<fieldset {...stylex.attrs(styles.fields)} disabled={discovery.pending}>
 		<label {...stylex.attrs(styles.label)}>{draft.edited && plan.reason === draft.previous?.reason ? '原配方思路' : '配方思路'}<textarea {...stylex.attrs(styles.input, styles.text)} rows="3" maxlength="6000" {...controls.reason.as('text')}></textarea></label>
 		<div {...stylex.attrs(styles.grid)}>
 			<label {...stylex.attrs(styles.label)}>粉量 (g)<input {...field(draft.fixedFields.includes('dose'))} step="0.1" oninput={() => draft.pin('dose')} {...controls.dose.as('number')} /></label>

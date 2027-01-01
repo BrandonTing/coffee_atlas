@@ -64,7 +64,7 @@
 	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
 <h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
-<form {...discovery.form} enctype="multipart/form-data" novalidate>
+<form {...discovery.form} oninput={discovery.validate} enctype="multipart/form-data" novalidate>
 	<section lang="zh-TW" aria-label="咖啡豆對話">
 		<p {...stylex.attrs(styles.description)}>上傳包裝照片，或告訴我包裝上的文字和你想了解的風味。我們一起看看這支豆子有哪些特色。</p>
 		<div aria-live="polite">
@@ -91,7 +91,7 @@
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆包裝照片
 			<input bind:this={discovery.photoElement} {...discovery.photoInput} {...stylex.attrs(styles.attachment)} accept={photoTypes.join(',')}
-				disabled={discovery.pending} oninput={discovery.validate} onchange={() => discovery.revising = false} />
+				disabled={discovery.pending} onchange={() => discovery.revising = false} />
 		</label>
 		<small>JPEG、PNG 或 WebP，最多 8 MB。送出時照片會傳至 OpenAI。</small>
 		{#if discovery.photo}
