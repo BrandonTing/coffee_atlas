@@ -1,3 +1,4 @@
+import { hasDiscoveryInput } from '../discovery-input.ts';
 import { supportsClaim } from '../bean-evidence.ts';
 import { PackagePhoto } from '../package-photo.ts';
 import { preferences } from '../brew-preferences.ts';
@@ -42,7 +43,7 @@ export const submission = Schema.Struct({
 	recipe: Recipe,
 	brewing: Schema.fromJsonString(Schema.Struct({ ...context.fields, active: Schema.Boolean })),
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
-}).check(Schema.makeFilter(({ message, photo }) => !!message || !!photo));
+}).check(Schema.makeFilter(({ message, photo }) => hasDiscoveryInput(message, photo)));
 
 const override = Schema.Struct({
 	field: Schema.Literals(overrideKeys),

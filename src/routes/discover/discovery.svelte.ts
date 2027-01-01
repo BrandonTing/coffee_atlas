@@ -1,3 +1,4 @@
+import { hasDiscoveryInput } from '../../lib/discovery-input';
 import { supportsClaim } from '../../lib/bean-evidence';
 import { PackagePhoto } from '../../lib/package-photo';
 import { Schema } from 'effect';
@@ -89,7 +90,10 @@ export class Discovery {
 	messageInput = discover.fields.message.as('text');
 	pending = $derived(discover.pending > 0);
 	photoError = $derived(discover.fields.photo.issues()?.[0]?.message);
-	canSubmit = $derived(!this.pending && !this.recipeError && !this.photoError && (!!this.photo || !!discover.fields.message.value()?.trim()));
+	canSubmit = $derived(
+		!this.pending && !this.recipeError && !this.photoError &&
+		hasDiscoveryInput(discover.fields.message.value(), this.photo)
+	);
 
 	error = $derived.by(() => {
 		if (this.pending) return '';

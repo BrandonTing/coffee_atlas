@@ -11,6 +11,9 @@ test('a package photo alone starts an editable recipe and supports text follow-u
 	const photo = page.getByLabel('咖啡豆包裝照片');
 	const send = page.getByRole('button', { name: '送出' });
 	await expect(send).toBeDisabled();
+	await page.getByRole('textbox').fill('   ');
+	await expect(send).toBeDisabled();
+	await expect(page.getByRole('alert')).toHaveCount(0);
 	await photo.setInputFiles(label);
 	await send.tap();
 	const turn = page.getByRole('article').first();
