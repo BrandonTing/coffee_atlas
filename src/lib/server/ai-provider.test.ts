@@ -224,10 +224,10 @@ test('photo readings stay unconfirmed and only carry forward for the same field'
 		...partialBean, recipe: proposal, claims: { ...partialBean.claims, country }
 	} });
 	const photo = new File([readFileSync(new URL('../../../tests/fixtures/kenya.png', import.meta.url))], 'bag.png', { type: 'image/png' });
-	const first = await Effect.runPromise(provider.explainBean('', [], undefined, { photo, explainOnly: true }));
+	const first = await Effect.runPromise(provider.explainBean('', [], undefined, { photo }));
 	assert.deepEqual(first.claims.country, country);
 	assert.equal(first.claims.variety, null);
-	assert.equal(first.recipe, null);
+	assert.deepEqual(first.recipe, proposal);
 	const follow = (field: 'country' | 'farm') => Effect.runPromise(provider.explainBean('還有呢？', [
 		{ message: '', explanation: first.explanation, readings: [{ field, value: 'Kenya' }] }
 	]));

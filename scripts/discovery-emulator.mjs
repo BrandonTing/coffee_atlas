@@ -51,6 +51,7 @@ export async function startEmulator() {
 	};
 	const rules = [
 		answer('unclear', '"message":"這張看得清楚嗎？"}', '標示看不清楚，可以補拍豆名或告訴我焙度嗎？', {}, unclear),
+		answer('photo-explanation', '"message":"只要介紹產地，不用配方。"}', '肯亞位於東非。', photoClaims, photoNotes),
 		answer('photo', '"hasPhoto":true', '照片上可讀到 Kenya。', photoClaims, photoNotes, starter),
 		answer('photo-follow', '"readings":[{"field":"country","value":"Kenya"}]', '照片上的 Kenya 是肯亞。', photoClaims, photoNotes),
 		answer('sweetness', '"message":"我想讓甜感更明顯"}', '試著分段注水。', labelClaims, rationale, {

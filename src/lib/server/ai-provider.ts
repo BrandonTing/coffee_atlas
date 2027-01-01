@@ -18,7 +18,7 @@ const turn = Schema.Struct({
 	readings: Schema.optional(Schema.Array(reading).check(Schema.isMaxLength(claimFields.length)))
 }).check(Schema.makeFilter(({ message, readings }) => !!message || !!readings));
 export type Turn = typeof turn.Type;
-type Options = { photo?: File; explainOnly?: boolean };
+type Options = { photo?: File };
 
 const claim = Schema.Struct({
 	source: Schema.Literals(claimSources),
@@ -39,7 +39,6 @@ export type Brewing = typeof context.Type & { readonly current: typeof Recipe.Ty
 export const submission = Schema.Struct({
 	message,
 	photo: Schema.optional(PackagePhoto),
-	explainOnly: Schema.optional(Schema.Boolean),
 	recipe: Recipe,
 	brewing: Schema.fromJsonString(Schema.Struct({ ...context.fields, active: Schema.Boolean })),
 	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
@@ -133,8 +132,7 @@ function reconcileEdits(brewing: Brewing, answer: Answer, message: string): Brew
 export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing, options?: Options) {
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
-		Effect.flatMap((decoded) => {
-			const answer = options?.explainOnly ? { ...decoded, recipe: null } : decoded;
+		Effect.flatMap((answer) => {
 			const fixed = brewing && reconcileEdits(brewing, answer, message);
 			if (fixed === null) return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			// Check quoted wording only. Interpretation and user confirmation are separate.

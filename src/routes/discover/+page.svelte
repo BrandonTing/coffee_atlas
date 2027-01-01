@@ -36,7 +36,6 @@
 		origin: { color: '#eec68b', fontSize: '0.875rem', margin: 0 },
 		description: { fontSize: '0.875rem', margin: '0.625rem 0 1rem' },
 		attachment: { display: 'block', maxWidth: '100%', minHeight: '2.75rem', marginBlockStart: '0.5rem' },
-		option: { display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '2.75rem' },
 		label: { fontSize: '0.75rem', fontWeight: 700 },
 		input: {
 			display: 'block',
@@ -99,10 +98,6 @@
 			<button type="button" {...stylex.attrs(styles.attachment)} disabled={discovery.pending}
 				onclick={() => discovery.removePhoto()}>移除照片</button>
 		{/if}
-		<label {...stylex.attrs(styles.option)}>
-			<input {...discovery.explainInput} disabled={discovery.pending} onchange={() => discovery.revising = false} />
-			這次只要解說
-		</label>
 		{#if discovery.recipeError}<p role="alert">請先修正目前配方。{discovery.recipeError}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
 		<button type="submit" {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>

@@ -38,7 +38,7 @@ function recoveryMessage(error: SubmissionError) {
 
 // Local editing can validate a recipe while the chat composer is still empty.
 const preflight = Schema.toStandardSchemaV1(Schema.Struct({
-	photo: Schema.optional(PackagePhoto), explainOnly: Schema.optional(Schema.Boolean),
+	photo: Schema.optional(PackagePhoto),
 	recipe: Recipe, message: Schema.String, history: Schema.String, brewing: Schema.String
 }));
 
@@ -77,13 +77,12 @@ export class Discovery {
 	photoElement?: HTMLInputElement;
 	photoInput = discover.fields.photo.as('file');
 	photo = $derived(discover.fields.photo.value());
-	explainInput = discover.fields.explainOnly.as('checkbox');
 	removePhoto() {
 		// Clearing the remote field alone leaves the browser's FileList populated.
 		if (this.photoElement) this.photoElement.value = '';
 		discover.fields.photo.set(undefined);
 	}
-	composing = $derived(!!this.photo || !!discover.fields.explainOnly.value() || (!!discover.fields.message.value() && !this.revising));
+	composing = $derived(!!this.photo || (!!discover.fields.message.value() && !this.revising));
 	async revise() {
 		if (this.pending || this.composing || this.recipeError) return;
 		this.revising = true;
@@ -122,7 +121,6 @@ export class Discovery {
 			this.revising = false;
 			form.fields.message.set('');
 			this.removePhoto();
-			form.fields.explainOnly.set(false);
 		}
 	});
 }
