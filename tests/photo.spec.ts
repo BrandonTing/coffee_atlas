@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const label = {
 	name: 'bag.png', mimeType: 'image/png',
-	buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+	buffer: readFileSync(new URL('./fixtures/kenya.png', import.meta.url))
 };
 
 test('a package photo alone starts an editable recipe and supports text follow-ups', async ({ page }) => {

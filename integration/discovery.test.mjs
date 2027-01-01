@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { Effect } from 'effect';
@@ -125,7 +126,7 @@ test('the adapter sends the selected plan, edits and brewing preferences togethe
 });
 
 test('photo-only discovery sends a real image part and follows up with readings only', async (t) => {
-	const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+	const bytes = readFileSync(new URL('../tests/fixtures/kenya.png', import.meta.url));
 	const photo = new File([bytes], 'private-name.png', { type: 'image/png' });
 	const send = globalThis.fetch;
 	const requests = [];

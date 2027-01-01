@@ -1,3 +1,4 @@
+import { supportsClaim } from '../../lib/bean-evidence';
 import { PackagePhoto } from '../../lib/package-photo';
 import { Schema } from 'effect';
 import { Recipe } from '../../lib/recipe';
@@ -62,9 +63,7 @@ export class Discovery {
 		const selected = new Set([0]);
 		for (const [field, claim] of Object.entries(this.turns.at(-1)?.claims ?? {})) {
 			if (!claim) continue;
-			const index = this.turns.findLastIndex((turn) => claim.source === 'photo'
-				? turn.readings?.some(item => item.field === field && item.value === claim.value)
-				: turn.message.includes(claim.value));
+			const index = this.turns.findLastIndex(turn => supportsClaim(turn, field, claim));
 			if (index >= 0) selected.add(index);
 		}
 		for (let i = this.turns.length - 1; selected.size < 12 && i >= 0; i--) selected.add(i);
@@ -75,12 +74,13 @@ export class Discovery {
 	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
 	revising = $state(false);
 	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
-	photoElement!: HTMLInputElement;
+	photoElement?: HTMLInputElement;
 	photoInput = discover.fields.photo.as('file');
 	photo = $derived(discover.fields.photo.value());
 	explainInput = discover.fields.explainOnly.as('checkbox');
 	removePhoto() {
-		this.photoElement.value = '';
+		// Clearing the remote field alone leaves the browser's FileList populated.
+		if (this.photoElement) this.photoElement.value = '';
 		discover.fields.photo.set(undefined);
 	}
 	composing = $derived(!!this.photo || !!discover.fields.explainOnly.value() || (!!discover.fields.message.value() && !this.revising));

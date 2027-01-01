@@ -1,3 +1,4 @@
+import { supportsClaim } from '../bean-evidence.ts';
 import { PackagePhoto } from '../package-photo.ts';
 import { preferences } from '../brew-preferences.ts';
 import { Context, Effect, Schema } from 'effect';
@@ -61,7 +62,7 @@ export const BeanExplanation = Schema.Struct({
 	})
 });
 
-type Answer = typeof BeanExplanation.Type & { fixed?: Brewing['fixed'] };
+type Answer = typeof BeanExplanation.Type & { fixed?: Brewing['fixed']; readings?: Turn['readings'] };
 export type DiscoveryTurn = Turn & Answer;
 
 export class AIProvider extends Context.Service<
@@ -130,7 +131,6 @@ function reconcileEdits(brewing: Brewing, answer: Answer, message: string): Brew
 }
 
 export function decodeExplanation(response: unknown, message: string, history: readonly Turn[], brewing?: Brewing, options?: Options) {
-	const evidence = [message, ...history.map((turn) => turn.message)];
 	return Schema.decodeUnknownEffect(BeanExplanation)(response).pipe(
 		Effect.mapError(() => ({ _tag: 'InvalidAIResponse' as const })),
 		Effect.flatMap((decoded) => {
@@ -139,16 +139,20 @@ export function decodeExplanation(response: unknown, message: string, history: r
 			if (fixed === null) return Effect.fail({ _tag: 'InvalidAIResponse' as const });
 			// Check quoted wording only. Interpretation and user confirmation are separate.
 			const claims = { ...answer.claims };
+			const readings: (typeof reading.Type)[] = [];
 			for (const field of claimFields) {
 				const item = claims[field];
-				if (!item) continue;
-				const supported = item.source === 'photo'
-					? options?.photo || history.some(turn => turn.readings?.some(reading =>
-						reading.field === field && reading.value === item.value))
-					: evidence.some(text => text.includes(item.value));
-				if (!supported) claims[field] = null;
+				if (!item || history.some(turn => supportsClaim(turn, field, item))) continue;
+				if (item.source === 'photo' && options?.photo) {
+					// Keep the first supporting turn when another upload repeats a reading.
+					readings.push({ field, value: item.value });
+				} else if (item.source === 'photo' || !message.includes(item.value)) {
+					claims[field] = null;
+				}
 			}
-			return Effect.succeed({ ...answer, claims, ...(fixed && { fixed }) });
+			return Effect.succeed({
+				...answer, claims, ...(fixed && { fixed }), ...(options?.photo && { readings })
+			});
 		})
 	);
 }

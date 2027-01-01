@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Plan } from '../recipe.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -222,7 +223,7 @@ test('photo readings stay unconfirmed and only carry forward for the same field'
 	const provider = inMemoryProvider({ response: {
 		...partialBean, recipe: proposal, claims: { ...partialBean.claims, country }
 	} });
-	const photo = new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')], 'bag.png', { type: 'image/png' });
+	const photo = new File([readFileSync(new URL('../../../tests/fixtures/kenya.png', import.meta.url))], 'bag.png', { type: 'image/png' });
 	const first = await Effect.runPromise(provider.explainBean('', [], undefined, { photo, explainOnly: true }));
 	assert.deepEqual(first.claims.country, country);
 	assert.equal(first.claims.variety, null);
@@ -232,4 +233,18 @@ test('photo readings stay unconfirmed and only carry forward for the same field'
 	]));
 	assert.deepEqual((await follow('country')).claims.country, country);
 	assert.equal((await follow('farm')).claims.country, null);
+});
+
+test('a second photo only adds new readings, even when the answer repeats earlier claims', async () => {
+	const provider = inMemoryProvider({ response: {
+		...partialBean, claims: { ...partialBean.claims,
+			country: { source: 'photo', value: 'Kenya' }, roast: { source: 'photo', value: 'Light' }
+		}
+	} });
+	const photo = new File(['mock'], 'roast.png', { type: 'image/png' });
+	const answer = await Effect.runPromise(provider.explainBean('', [
+		{ message: '', explanation: '肯亞。', readings: [{ field: 'country', value: 'Kenya' }] }
+	], undefined, { photo }));
+	assert.equal(answer.claims.country?.value, 'Kenya');
+	assert.deepEqual(answer.readings, [{ field: 'roast', value: 'Light' }]);
 });

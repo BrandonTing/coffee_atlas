@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { sourceLabels } from '../../lib/package-photo';
+	import { sourceLabels } from '../../lib/bean-evidence';
 	import * as stylex from '@stylexjs/stylex';
 	import { onMount } from 'svelte';
 	import { equipment, levels, ranges } from '../../lib/recipe';
