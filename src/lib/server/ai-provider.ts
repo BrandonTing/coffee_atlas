@@ -1,6 +1,6 @@
 import { preferences } from '../brew-preferences.ts';
 import { Context, Effect, Schema } from 'effect';
-import { levels, ranges, recipeIssue, recipeKeys, overrideKeys, stageKeys } from '../recipe.ts';
+import { Recipe, recipeKeys, overrideKeys, stageKeys } from '../recipe.ts';
 
 const message = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(2000));
 const explanation = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(6000));
@@ -16,18 +16,6 @@ const claim = Schema.Struct({
 	source: Schema.Literals(claimSources),
 	value: detail
 });
-
-const stage = Schema.Struct({
-	target: Schema.Number, range: Schema.Literals(ranges),
-	level: Schema.Literals(levels), agitation: detail
-});
-export const recipeFields = Schema.Struct({
-	dose: Schema.Number, water: Schema.Number, ice: Schema.Number, temperature: Schema.Number,
-	grind: detail, bloomSeconds: Schema.Number, stages: Schema.Array(stage),
-	minSeconds: Schema.Number, maxSeconds: Schema.Number, reason: explanation
-});
-
-export const Recipe = recipeFields.check(Schema.makeFilter((value) => !recipeIssue(value)));
 
 const brewing = Schema.Struct({
 	previous: Schema.NullOr(Recipe), current: Schema.NullOr(Recipe), revise: Schema.Boolean,

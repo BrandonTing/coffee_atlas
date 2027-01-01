@@ -127,6 +127,10 @@ test('a proposed recipe carries cumulative hot-water targets and a reason', asyn
 test('rejects impossible settings and inconsistent cumulative pours', async () => {
 	for (const invalid of [
 		{ temperature: 120 }, { dose: 0 }, { ice: -10 }, { minSeconds: 250 },
+		{ dose: Infinity }, { water: 0 }, { bloomSeconds: 181 }, { minSeconds: 35 },
+		{ maxSeconds: 1201 }, { grind: '  ' }, { reason: '  ' },
+		{ stages: [{ ...stage, target: 45, agitation: ' ' }, proposal.stages[2]] },
+		{ stages: Array.from({ length: 11 }, (_, i) => ({ ...stage, target: 230 + i })) },
 		{ water: 180, ice: 60 }, { stages: [{ ...stage, target: 240 }] },
 		{ stages: [proposal.stages[0], proposal.stages[0], proposal.stages[2]] }
 	]) {
