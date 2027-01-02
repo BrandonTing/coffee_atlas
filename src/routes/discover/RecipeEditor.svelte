@@ -14,7 +14,7 @@
 	let sheet: HTMLDialogElement;
 
 	onMount(() => {
-		draft.loadDefaults();
+		draft.loadDefaults(discovery.revising);
 		discovery.validate();
 	});
 
@@ -170,6 +170,6 @@
 	{#if discovery.recipeError}<p {...stylex.attrs(styles.alert)} role="alert">{discovery.recipeError}</p>{/if}
 	{#if discovery.error}<p {...stylex.attrs(styles.alert)} role="alert">{discovery.error}</p>{/if}
 	{#if discovery.composing}<p>對話框有草稿，收合配方後可一起送出。</p>{/if}
-	<button type="button" {...stylex.attrs(styles.button)} disabled={discovery.pending || discovery.composing || !!discovery.recipeError}
+	<button type="button" {...stylex.attrs(styles.button)} disabled={discovery.pending || discovery.needsPhoto || discovery.stale || discovery.composing || !!discovery.recipeError}
 		onclick={() => discovery.revise()}>{discovery.pending ? '調整中…' : '請 AI 調整配方'}</button>
 </dialog>

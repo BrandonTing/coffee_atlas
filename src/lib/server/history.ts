@@ -7,15 +7,18 @@ import { Recipe } from '../recipe.ts';
 import { turns } from './tables.ts';
 
 const plan = Schema.NullOr(Schema.Struct({
-	current: Recipe, previous: context.fields.previous, fixed: context.fields.fixed
+	current: Recipe, revise: Schema.Boolean, previous: context.fields.previous, fixed: context.fields.fixed
 }));
 const answer = Schema.Struct({ ...BeanExplanation.fields, ...turn.fields, fixed: context.fields.fixed });
 const row = Schema.Struct({
-	id: Schema.String, version: Schema.Int, message: Schema.String, photo: Schema.Boolean,
+	id: Schema.String.check(Schema.isUUID()), version: Schema.Int, message: Schema.String, photo: Schema.Boolean,
 	plan: Schema.fromJsonString(plan), answer: Schema.NullOr(Schema.fromJsonString(answer))
 });
 type Input = { message: string; photo: boolean; plan: typeof plan.Type };
 
+const summaries = Schema.Array(Schema.Struct({
+	id: Schema.String.check(Schema.isUUID()), message: Schema.String
+}));
 const stale = Effect.fail({ _tag: 'Stale' } as const);
 function query<A>(run: () => PromiseLike<A>) {
 	return Effect.tryPromise({ try: async () => run(), catch: () => ({ _tag: 'Storage' } as const) });
@@ -24,6 +27,8 @@ function query<A>(run: () => PromiseLike<A>) {
 export function historyStore(binding: D1Database) {
 	const db = drizzle(binding);
 	const thread = (id: string) => eq(turns.conversation, id);
+	const pendingTurn = (id: string, turn: string, version: number) =>
+		and(thread(id), eq(turns.id, turn), eq(turns.version, version), isNull(turns.answer));
 	function load(id: string) {
 		return Effect.gen(function* () {
 			const data = yield* query(() => db.select().from(turns).where(thread(id)).orderBy(turns.position));
@@ -67,9 +72,9 @@ export function historyStore(binding: D1Database) {
 				return { version: current.version, replay: null };
 			if (current.photo && !input.photo) return yield* stale;
 			const [retry] = yield* query(() => db.update(turns).set(values)
-				.where(and(thread(id), eq(turns.id, turn), eq(turns.version, version), isNull(turns.answer))).returning());
+				.where(pendingTurn(id, turn, version)).returning());
 			if (!retry) return yield* stale;
-			return { version: retry.version, replay: null };
+			return { version: values.version, replay: null };
 		});
 	}
 	function complete(id: string, version: number, turn: string, result: typeof answer.Type) {
@@ -77,7 +82,7 @@ export function historyStore(binding: D1Database) {
 			const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(answer))(result);
 			const rows = yield* query(() => db.update(turns)
 				.set({ answer: encoded, version: version + 1, updated: Date.now() })
-				.where(and(thread(id), eq(turns.id, turn), eq(turns.version, version), isNull(turns.answer)))
+				.where(pendingTurn(id, turn, version))
 				.returning({ id: turns.id }));
 			if (!rows.length) return yield* stale;
 			return version + 1;
@@ -98,7 +103,8 @@ export function historyStore(binding: D1Database) {
 			.from(turns).groupBy(turns.conversation).as('recent');
 		return query(() => db.select({ id: turns.conversation, message: turns.message })
 			.from(turns).innerJoin(latest, eq(latest.id, turns.conversation))
-			.where(eq(turns.position, 1)).orderBy(desc(latest.updated)).limit(20));
+			.where(eq(turns.position, 1)).orderBy(desc(latest.updated)).limit(20))
+			.pipe(Effect.flatMap(Schema.decodeUnknownEffect(summaries)));
 	}
 	return { load, begin, complete, remove, recent };
 }

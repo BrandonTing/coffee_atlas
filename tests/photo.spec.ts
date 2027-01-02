@@ -90,3 +90,20 @@ test('a failed photo turn needs reattachment after reload and recovers its evide
 	await expect(turn).toContainText('包裝照片辨識（未確認） · Kenya');
 	await expect(page.getByRole('button', { name: /目前配方/ })).toBeVisible();
 });
+
+test('a replacement photo cannot replay a lost answer for the previous file', async ({ page }) => {
+	await page.goto('/discover');
+	const photo = page.getByLabel('咖啡豆包裝照片');
+	await photo.setInputFiles(label);
+	await page.route('**/remote/**', async route => {
+		await route.fetch();
+		await route.abort();
+	}, { times: 1 });
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toBeVisible();
+	await photo.setInputFiles({ ...label, name: 'other.png', buffer: Buffer.from('other') });
+	await page.getByRole('button', { name: '重試' }).tap();
+	await expect(page.getByRole('alert')).toContainText('已更新');
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await expect(photo).toHaveValue(/other.png$/);
+});

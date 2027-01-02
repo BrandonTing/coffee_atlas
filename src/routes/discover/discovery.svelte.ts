@@ -76,6 +76,7 @@ export class Discovery {
 		if (saved.pending) {
 			this.retrying = true;
 			this.needsPhoto = saved.pending.photo;
+			this.revising = saved.plan?.revise ?? false;
 			discover.fields.message.set(saved.pending.message);
 		}
 	}
@@ -87,14 +88,20 @@ export class Discovery {
 	photoElement?: HTMLInputElement;
 	photoInput = discover.fields.photo.as('file');
 	photo = $derived(discover.fields.photo.value());
+	changePhoto() {
+		// A lost response may already have committed the old file's readings.
+		if (this.#submissionError) this.turnId = crypto.randomUUID();
+		this.revising = false;
+	}
 	removePhoto() {
+		this.changePhoto();
 		// Clearing the remote field alone leaves the browser's FileList populated.
 		if (this.photoElement) this.photoElement.value = '';
 		discover.fields.photo.set(undefined);
 	}
 	composing = $derived(!!this.photo || (!!discover.fields.message.value() && !this.revising));
 	async revise() {
-		if (this.pending || this.composing || this.recipeError) return;
+		if (this.pending || this.composing || this.recipeError || this.needsPhoto || this.stale) return;
 		this.revising = true;
 		discover.fields.message.set('請依照我的修改重新調整配方。');
 		await tick();
@@ -132,7 +139,7 @@ export class Discovery {
 		const url = new URL(location.href);
 		url.searchParams.set('id', this.id);
 		replaceState(url, {});
-		if (form.result.turn) {
+		if ('turn' in form.result && form.result.turn) {
 			this.turnId = crypto.randomUUID();
 			this.retrying = this.needsPhoto = false;
 			this.turns.push(form.result.turn);

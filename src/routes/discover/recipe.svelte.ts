@@ -73,8 +73,7 @@ export class RecipeDraft {
 		};
 	}
 
-	loadDefaults() {
-		if (this.active) return;
+	loadDefaults(preservePlan: boolean) {
 		const result = Effect.runSync(Effect.result(loadPreferences));
 		if (Result.isFailure(result)) {
 			this.storageNotice = result.failure._tag === 'SchemaError'
@@ -84,6 +83,7 @@ export class RecipeDraft {
 		}
 		if (!result.success) return;
 		this.preferences = { ...result.success };
+		if (preservePlan || this.active) return;
 		this.#manual = manualExample(this.preferences.dose, this.preferences.iced);
 		this.controls.set(draftFrom(this.#manual));
 	}

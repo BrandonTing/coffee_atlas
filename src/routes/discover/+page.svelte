@@ -141,7 +141,7 @@
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆包裝照片
 			<input bind:this={discovery.photoElement} {...discovery.photoInput} {...stylex.attrs(styles.attachment)} accept={photoTypes.join(',')}
-				disabled={discovery.pending} onchange={() => discovery.revising = false} />
+				disabled={discovery.pending} onchange={() => discovery.changePhoto()} />
 		</label>
 		<small>JPEG、PNG 或 WebP，最多 8 MB。送出時照片會傳至 OpenAI。</small>
 		{#if discovery.photo}

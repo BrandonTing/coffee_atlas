@@ -27,3 +27,35 @@ test('resume a pending bean, reject stale edits and confirm deletion', async ({ 
 	await expect(other).toHaveURL(/\/discover$/);
 	await expect(other.getByRole('link', { name: /recent.*待確認/ })).toHaveCount(0);
 });
+
+test('retry after a lost response restores the saved reply without another turn', async ({ page }) => {
+	await page.goto('/discover');
+	await page.getByRole('textbox').fill('SL34，包裝寫 honey and black tea');
+	await page.route('**/remote/**', async route => {
+		await route.fetch();
+		await route.abort();
+	}, { times: 1 });
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toBeVisible();
+	await page.getByRole('button', { name: '重試' }).tap();
+	await expect(page.getByRole('article')).toContainText('標示有 honey and black tea。');
+	await page.reload();
+	await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('resuming a failed revision keeps its intent and loads local preferences without replacing edits', async ({ page }) => {
+	await page.goto('/discover');
+	await page.getByText('手動建立配方').tap();
+	const editor = page.getByRole('dialog');
+	await editor.getByLabel('濾杯').fill('V60');
+	await editor.getByText('儲存為此裝置預設').tap();
+	await editor.getByLabel('粉量 (g)').fill('19');
+	const revise = editor.getByRole('button', { name: '請 AI 調整配方' });
+	await revise.tap();
+	await expect(editor.getByRole('alert')).toContainText('暫時無法回答');
+	await page.reload();
+	await page.getByRole('button', { name: /目前配方/ }).tap();
+	await expect(revise).toBeEnabled();
+	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
+	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('19');
+});
