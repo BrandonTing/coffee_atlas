@@ -1,6 +1,6 @@
 # [#4](https://github.com/BrandonTing/coffee_atlas/issues/4) · Drizzle on D1 with Effect services and Alchemy migrations
 
-**Balanced · Static research, 2027-01-02.** [ADR 0007](../adr/0007-d1-persistence.md) selects Drizzle for typed queries and migration generation. Verify its standard D1 driver in a disposable local probe. Alchemy owns migration history. No build, database operation, spike or deployment was performed.
+**Balanced · Static research, 2027-01-02.** [ADR 0007](../adr/0007-d1-persistence.md) selects Drizzle for typed queries and migration generation. Verify its standard D1 driver in a disposable local probe. Alchemy owns migration history. This note covers source inspection. See [the subsequent local spike](../adr/0007-d1-persistence.md#local-spike--2027-01-02) for executed checks and the required SQL staging step.
 
 ## Binding and compatibility
 
@@ -32,7 +32,7 @@ For teams sharing TypeScript database conventions, Drizzle offers a reusable wor
 - **Standard D1 driver.** [Drizzle 0.45.4](https://unpkg.com/drizzle-orm@0.45.4/d1/session.js) sends a batch through the native D1 binding. Its interactive transaction method issues SQL `BEGIN`, which [D1 rejects](https://developers.cloudflare.com/d1/worker-api/d1-database/#prepare). A service using this driver needs to translate rejected promises into typed Effect failures. It could reuse the same Drizzle query style outside Effect.
 - **Effect integration.** In the separate 1.0.0-rc.6 release candidate, the [Effect D1 driver](https://unpkg.com/drizzle-orm@1.0.0-rc.6/effect-d1/driver.js) consumes the existing Effect D1Client. Its [session](https://unpkg.com/drizzle-orm@1.0.0-rc.6/effect-d1/session.js) delegates transactions to `withTransaction`, which reaches the [unsupported generic transaction path](https://unpkg.com/@effect/sql-d1@4.1.2/src/D1Client.ts). Switching to this integration would retain that dependency.
 
-For #4, use standard Drizzle D1 with Effect services. Both approaches need explicit stale-write guards and retry identity. No Drizzle runtime or migration tests were run.
+For #4, use standard Drizzle D1 with Effect services. Both approaches need explicit stale-write guards and retry identity. The runtime probe is recorded separately in ADR 0007.
 
 ## Disposable verification plan
 
