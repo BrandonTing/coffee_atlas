@@ -14,10 +14,9 @@
 	let { data }: PageProps = $props();
 	const discovery = new Discovery(untrack(() => data));
 	let confirming = $state(false);
-	let deleting = $state(false);
+	const deleting = $derived(removeConversation.pending > 0);
 	let deleteError = $state('');
 	async function remove() {
-		deleting = true;
 		try {
 			const failure = await removeConversation({ id: discovery.id, version: discovery.version });
 			if (!failure) return location.replace(resolve('/discover'));
@@ -25,7 +24,6 @@
 		} catch {
 			deleteError = '刪除失敗，請稍後重試。';
 		}
-		deleting = false;
 		confirming = false;
 	}
 

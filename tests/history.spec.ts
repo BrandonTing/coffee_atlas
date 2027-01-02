@@ -23,7 +23,23 @@ test('resume a pending bean, reject stale edits and confirm deletion', async ({ 
 	await other.getByRole('button', { name: '刪除對話' }).tap();
 	await other.getByRole('button', { name: '取消' }).tap();
 	await other.getByRole('button', { name: '刪除對話' }).tap();
-	await other.getByRole('button', { name: '確認刪除' }).tap();
+	const confirm = other.getByRole('button', { name: '確認刪除' });
+	const request = Promise.withResolvers<void>();
+	await other.route('**/remote/**', async route => {
+		await request.promise;
+		await route.abort();
+	}, { times: 1 });
+	await confirm.tap();
+	try {
+		await expect(confirm).toBeDisabled();
+		await expect(other.getByRole('button', { name: '取消' })).toBeDisabled();
+	} finally {
+		request.resolve();
+	}
+	await expect(other.getByRole('alert')).toContainText('刪除失敗');
+	await other.getByRole('button', { name: '刪除對話' }).tap();
+	await expect(confirm).toBeEnabled();
+	await confirm.tap();
 	await expect(other).toHaveURL(/\/discover$/);
 	await expect(other.getByRole('link', { name: /recent.*待確認/ })).toHaveCount(0);
 });
