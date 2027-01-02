@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { and, desc, eq, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
-import { Effect, Schema } from 'effect';
+import { Context, Effect, Schema } from 'effect';
 import { BeanExplanation, context, turn } from './ai-provider.ts';
 import { Recipe } from '../recipe.ts';
 import { turns } from './tables.ts';
@@ -24,7 +24,32 @@ function query<A>(run: () => PromiseLike<A>) {
 	return Effect.tryPromise({ try: async () => run(), catch: () => ({ _tag: 'Storage' } as const) });
 }
 
-export function historyStore(binding: D1Database) {
+type StorageFailure = { readonly _tag: 'Storage' };
+type PersistenceFailure = StorageFailure | Schema.SchemaError;
+type Missing = { readonly _tag: 'Missing' };
+type Stale = { readonly _tag: 'Stale' };
+type Answer = typeof answer.Type;
+type Conversation = {
+	version: number;
+	plan: typeof plan.Type;
+	turns: Answer[];
+	pending: (Input & { turn: string }) | null;
+};
+
+export class ConversationHistory extends Context.Service<
+	ConversationHistory,
+	{
+		readonly recent: () => Effect.Effect<typeof summaries.Type, PersistenceFailure>;
+		readonly load: (id: string) => Effect.Effect<Conversation, PersistenceFailure | Missing>;
+		readonly begin: (id: string, version: number, turn: string, input: Input) =>
+			Effect.Effect<{ version: number; replay: Answer | null }, PersistenceFailure | Missing | Stale>;
+		readonly complete: (id: string, version: number, turn: string, result: Answer) =>
+			Effect.Effect<number, PersistenceFailure | Stale>;
+		readonly remove: (id: string, version: number) => Effect.Effect<void, StorageFailure | Stale>;
+	}
+>()('coffee-atlas/ConversationHistory') {}
+
+export function d1History(binding: D1Database) {
 	const db = drizzle(binding);
 	const thread = (id: string) => eq(turns.conversation, id);
 	const pendingTurn = (id: string, turn: string, version: number) =>
@@ -106,5 +131,5 @@ export function historyStore(binding: D1Database) {
 			.where(eq(turns.position, 1)).orderBy(desc(latest.updated)).limit(20))
 			.pipe(Effect.flatMap(Schema.decodeUnknownEffect(summaries)));
 	}
-	return { load, begin, complete, remove, recent };
+	return ConversationHistory.of({ load, begin, complete, remove, recent });
 }

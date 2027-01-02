@@ -2,17 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { localDatabase } from '../deployment/local-db.mjs';
-import { historyStore } from '../src/lib/server/history.ts';
+import { ConversationHistory } from '../src/lib/server/history.ts';
+import { historyLayer } from '../src/lib/server/database.ts';
+
+function history(db) {
+	return Effect.runPromise(Effect.provide(ConversationHistory, historyLayer({ env: { DB: db } })));
+}
+
+test('missing production D1 binding fails through the typed channel', async () => {
+	const program = Effect.provide(ConversationHistory, historyLayer());
+	assert.deepEqual(await Effect.runPromise(Effect.flip(program)), { _tag: 'MissingD1Binding' });
+});
 
 test('a submitted turn is durable before inference and competing edits cannot replace it', async t => {
 	const { db, dispose } = await localDatabase();
 	t.after(dispose);
-	const store = historyStore(db);
+	const store = await history(db);
 	const id = crypto.randomUUID();
 	const input = { message: 'Kenya', photo: true, plan: null };
 	const turn = crypto.randomUUID();
 	await Effect.runPromise(store.begin(id, 0, turn, input));
-	const saved = await Effect.runPromise(historyStore(db).load(id));
+	const resumed = await history(db);
+	const saved = await Effect.runPromise(resumed.load(id));
 	assert.deepEqual(saved.pending, { ...input, turn });
 	assert.equal(saved.version, 1);
 	assert.equal((await Effect.runPromise(Effect.flip(store.begin(id, 0, crypto.randomUUID(), input))))._tag, 'Stale');
@@ -22,7 +33,7 @@ test('a submitted turn is durable before inference and competing edits cannot re
 test('a completed response can be replayed once without appending, stale deletion fails', async t => {
 	const { db, dispose } = await localDatabase();
 	t.after(dispose);
-	const store = historyStore(db);
+	const store = await history(db);
 	const id = crypto.randomUUID();
 	const key = crypto.randomUUID();
 	const input = { message: 'Kenya', photo: false, plan: null };
@@ -46,7 +57,7 @@ test('a completed response can be replayed once without appending, stale deletio
 test('malformed stored data is distinct from missing history and an unavailable database', async t => {
 	const { db, dispose } = await localDatabase();
 	t.after(dispose);
-	const store = historyStore(db);
+	const store = await history(db);
 	const id = crypto.randomUUID();
 	await Effect.runPromise(store.begin(id, 0, crypto.randomUUID(), { message: 'Kenya', photo: false, plan: null }));
 	// Simulate an incompatible snapshot left by a previous app version.

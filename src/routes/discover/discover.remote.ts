@@ -4,7 +4,8 @@ import { Effect, Result, Schema } from 'effect';
 import { photoError } from '../../lib/package-photo';
 import { submitTurn } from '../../lib/server/submit-turn';
 import { submission, AIProvider } from '../../lib/server/ai-provider';
-import { database } from '../../lib/server/database';
+import { ConversationHistory } from '../../lib/server/history';
+import { historyLayer } from '../../lib/server/database';
 import { openAIProvider } from '../../lib/server/openai';
 
 function failure(tag: string) {
@@ -15,17 +16,20 @@ function failure(tag: string) {
 export const removeConversation = command(Schema.toStandardSchemaV1(Schema.Struct({
 	id: Schema.String.check(Schema.isUUID()), version: Schema.Int
 })), async ({ id, version }) => {
-	const store = await database(getRequestEvent().platform);
-	const result = await Effect.runPromise(Effect.result(store.remove(id, version)));
+	const result = await Effect.runPromise(ConversationHistory.pipe(
+		Effect.flatMap(store => store.remove(id, version)),
+		Effect.provide(historyLayer(getRequestEvent().platform)),
+		Effect.result
+	));
 	return Result.isFailure(result) ? failure(result.failure._tag) : null;
 });
 
 export const discover = form(Schema.toStandardSchemaV1(submission), async input => {
 	const { platform } = getRequestEvent();
-	const store = await database(platform);
 	const env = platform?.env ?? (import.meta.env.DEV ? { OPENAI_API_KEY, OPENAI_MODEL } : {});
 	const provider = openAIProvider(env);
-	return Effect.runPromise(submitTurn(store, input).pipe(
+	return Effect.runPromise(submitTurn(input).pipe(
+		Effect.provide(historyLayer(platform)),
 		Effect.provideService(AIProvider, provider),
 		Effect.match({
 			onFailure: e => failure(e._tag),

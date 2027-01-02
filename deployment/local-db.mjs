@@ -22,7 +22,12 @@ export async function localDatabase(persist = false) {
 	const worker = new Miniflare(convertV4MiniflareOptions({
 		compatibilityDate: '2026-08-06', modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'], d1Persist: persist
 	}));
-	const db = await worker.getD1Database('DB');
-	await migrate(db);
-	return { db, dispose: () => worker.dispose() };
+	try {
+		const db = await worker.getD1Database('DB');
+		await migrate(db);
+		return { db, dispose: () => worker.dispose() };
+	} catch (cause) {
+		await worker.dispose();
+		throw cause;
+	}
 }

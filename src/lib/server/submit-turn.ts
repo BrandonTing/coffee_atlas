@@ -1,7 +1,7 @@
 import { Effect, Result } from 'effect';
 import { supportsClaim } from '../bean-evidence.ts';
 import { AIProvider, type DiscoveryTurn, type submission } from './ai-provider.ts';
-import type { historyStore } from './history.ts';
+import { ConversationHistory } from './history.ts';
 
 // Keep the original description and the evidence behind the latest claims.
 // Fill the remaining slots with recent discussion, in chronological order.
@@ -18,11 +18,12 @@ function selectHistory(turns: readonly DiscoveryTurn[]) {
 		.map(({ message, explanation, readings }) => ({ message, explanation, readings }));
 }
 
-export function submitTurn(store: ReturnType<typeof historyStore>, input: typeof submission.Type) {
+export function submitTurn(input: typeof submission.Type) {
 	const { message, conversation, version, turnId, recipe, brewing, photo } = input;
 	const { active, ...context } = brewing;
 	const plan = { ...context, current: active || context.revise ? recipe : null };
 	return Effect.gen(function* () {
+		const store = yield* ConversationHistory;
 		const saved = yield* store.begin(conversation, version, turnId, {
 			message, photo: !!photo,
 			plan: plan.current ? { current: plan.current, revise: plan.revise, previous: plan.previous, fixed: plan.fixed } : null
