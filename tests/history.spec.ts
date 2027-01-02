@@ -129,3 +129,38 @@ test('a late submission cannot redirect a new conversation or replace its draft'
 	await expect(composer).toHaveValue('另一包豆子');
 	await expect(page).toHaveURL(/\/discover$/);
 });
+
+test('each save returns the updated conversation in one request', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox');
+	await composer.fill('SL34，包裝寫 honey and black tea');
+	const requests: string[] = [];
+	page.on('request', request => {
+		if (request.resourceType() === 'fetch') requests.push(request.method());
+	});
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await expect(page).toHaveURL(/discover\?id=/);
+	expect(requests).toEqual(['POST']);
+	await composer.fill('我偏好柑橘，怎麼喝？');
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('article')).toHaveCount(2);
+	expect(requests).toEqual(['POST', 'POST']);
+});
+
+test('reopening a recent conversation reads changes made in another tab', async ({ page, context }) => {
+	await page.goto('/discover');
+	await page.getByRole('textbox').fill('SL34，包裝寫 honey and black tea · other tab');
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	const other = await context.newPage();
+	await other.goto(page.url());
+	await page.getByRole('link', { name: '開始新對話' }).tap();
+	await expect(page).toHaveURL(/\/discover$/);
+	await other.getByRole('textbox').fill('我偏好柑橘，怎麼喝？');
+	await other.getByRole('button', { name: '送出' }).tap();
+	await expect(other.getByRole('article')).toHaveCount(2);
+	await page.getByRole('link', { name: /other tab.*待確認/ }).tap();
+	await expect(page.getByRole('article')).toHaveCount(2);
+	await expect(page.getByRole('article').last()).toContainText('我偏好柑橘，怎麼喝？');
+});

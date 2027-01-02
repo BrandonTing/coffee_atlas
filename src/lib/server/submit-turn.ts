@@ -28,12 +28,13 @@ export function submitTurn(input: typeof submission.Type) {
 			message, photo: !!photo,
 			plan: plan.current ? { current: plan.current, revise: plan.revise, previous: plan.previous, fixed: plan.fixed } : null
 		});
-		if (saved.replay) return { turn: saved.replay, version: saved.version };
+		if (saved.replay) return null;
 		const history = selectHistory((yield* store.load(conversation)).turns);
 		const provider = yield* AIProvider;
 		const result = yield* Effect.result(provider.explainBean(message, history, plan, { photo }));
-		if (Result.isFailure(result)) return { providerFailure: result.failure._tag, version: saved.version };
+		if (Result.isFailure(result)) return result.failure._tag;
 		const turn = { message, ...result.success, fixed: result.success.fixed ?? plan.fixed };
-		return { turn, version: yield* store.complete(conversation, saved.version, turnId, turn) };
+		yield* store.complete(conversation, saved.version, turnId, turn);
+		return null;
 	});
 }

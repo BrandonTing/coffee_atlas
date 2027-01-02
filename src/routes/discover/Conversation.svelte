@@ -8,29 +8,42 @@
 	import highlands from './highlands.png';
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
-	import { onDestroy, untrack } from 'svelte';
-	import { removeConversation } from './discover.remote';
+	import { onDestroy } from 'svelte';
+	import { getConversation, getRecent, removeConversation } from './discover.remote';
 
 	let { data, onreload }: { data: PageData; onreload: () => void } = $props();
-	const discovery = new Discovery(untrack(() => data));
+	const discovery = new Discovery(() => data);
+	const recent = $derived(data.recent ? (data.recent.current ?? data.initial).items : []);
 	let disposed = false;
 	onDestroy(() => { disposed = true; });
 	let confirming = $state(false);
 	const deleting = $derived(removeConversation.pending > 0);
+	let navigationError = $state(false);
 	let deleteError = $state('');
 
-	async function reloadIfCurrent(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
-		if (event.currentTarget.href !== location.href || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+	async function openConversation(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
-		await goto(event.currentTarget.href, { replace: true, refreshAll: true });
-		if (!disposed) onreload();
+		const url = new URL(event.currentTarget.href);
+		const id = url.searchParams.get('id');
+		const same = url.href === location.href;
+		navigationError = false;
+		try {
+			// Another device may have changed the destination since the last visit.
+			await (id ? getConversation(id) : getRecent()).refresh();
+			if (disposed) return;
+			await goto(url, { replace: same, invalidate: ['brew:conversation'] });
+			if (same && !disposed) onreload();
+		} catch {
+			navigationError = true;
+		}
 	}
 
 	async function remove() {
 		try {
 			const failure = await removeConversation({ id: discovery.id, version: discovery.version }).updates();
 			if (disposed) return;
-			if (!failure) return goto(resolve('/discover'), { replace: true, refreshAll: true });
+			if (!failure) return goto(resolve('/discover'), { replace: true });
 			deleteError = failure.error;
 		} catch {
 			deleteError = '刪除失敗，請稍後重試。';
@@ -94,16 +107,16 @@
 </figure>
 <h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
 <nav lang="zh-TW" aria-label="Brew Lab">
-	<a href={resolve('/discover')} onclick={reloadIfCurrent}>開始新對話</a>
+	<a href={resolve('/discover')} onclick={openConversation}>開始新對話</a>
 	{#if discovery.version}
 		<button disabled={discovery.pending} onclick={() => confirming = true}>刪除對話</button>
 	{:else}
 		<h2>最近對話</h2>
 		<div class="history">
-			{#if data.listFailed}<p role="alert">無法讀取最近對話。</p>
-			{:else if !data.recent.length}<p>送出後，對話會自動保留在這裡。</p>{/if}
-			{#each data.recent as item}
-				<a class="recent" href={resolve('/discover') + '?id=' + item.id}>{item.message.slice(0, 45) || '包裝照片'} · 待確認</a>
+			{#if !recent}<p role="alert">無法讀取最近對話。</p>
+			{:else if !recent.length}<p>送出後，對話會自動保留在這裡。</p>{/if}
+			{#each recent ?? [] as item}
+				<a class="recent" onclick={openConversation} href={resolve('/discover') + '?id=' + item.id}>{item.message.slice(0, 45) || '包裝照片'} · 待確認</a>
 			{/each}
 		</div>
 	{/if}
@@ -112,11 +125,12 @@
 		<button disabled={deleting} onclick={() => confirming = false}>取消</button>
 		<button disabled={deleting || discovery.pending} onclick={remove}>確認刪除</button>
 	{/if}
+	{#if navigationError}<p role="alert">無法載入對話，請稍後重試。</p>{/if}
 	{#if deleteError}<p role="alert">{deleteError}</p>{/if}
-	{#if discovery.stale || deleteError}<a href={resolve('/discover') + '?id=' + discovery.id} onclick={reloadIfCurrent}>載入最新對話</a>{/if}
+	{#if discovery.stale || deleteError}<a href={resolve('/discover') + '?id=' + discovery.id} onclick={openConversation}>載入最新對話</a>{/if}
 </nav>
-{#if data.failure}
-	<p role="alert">{data.failure === 'Missing' ? '找不到這段對話。' : '無法讀取對話，請稍後重試。'}</p>
+{#if discovery.failure}
+	<p role="alert">{discovery.failure === 'Missing' ? '找不到這段對話。' : '無法讀取對話，請稍後重試。'}</p>
 {:else}
 <form {...discovery.form} oninput={discovery.validate} enctype="multipart/form-data" novalidate>
 	<section lang="zh-TW" aria-label="咖啡豆對話">

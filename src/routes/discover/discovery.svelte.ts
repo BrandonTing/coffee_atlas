@@ -7,7 +7,6 @@ import { Recipe } from '../../lib/recipe';
 import { tick } from 'svelte';
 import { RecipeDraft } from './recipe.svelte';
 import { isHttpError } from '@sveltejs/kit';
-import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
 
 type SubmissionError =
@@ -56,16 +55,24 @@ export class Discovery {
 	};
 
 	recipeError = $derived(this.#remote.fields.recipe.allIssues()?.[0]?.message);
-	turns = $state<DiscoveryTurn[]>([]);
+	readonly #page!: () => PageData;
+	#snapshot = $derived.by(() => {
+		const data = this.#page();
+		return data.history ? data.history.current ?? data.initial : null;
+	});
+	failure = $derived(this.#snapshot?.failure);
+	turns = $derived(this.#snapshot?.saved?.turns ?? []);
 	#submissionError = $state<SubmissionError>();
 
 	readonly id: string;
-	version = $state(0);
+	version = $derived(this.#snapshot?.saved?.version ?? 0);
 	turnId = $state('');
-	retrying = $state(false);
-	needsPhoto = $state(false);
+	retrying = $derived(!!this.#snapshot?.saved?.pending);
+	needsPhoto = $derived(!!this.#snapshot?.saved?.pending?.photo);
 	stale = $derived(!!this.#remote.result && 'stale' in this.#remote.result && this.#remote.result.stale);
-	constructor(data: PageData) {
+	constructor(page: () => PageData) {
+		this.#page = page;
+		const data = page();
 		this.id = data.id;
 		// Isolate fields and late results even when revisiting the same conversation.
 		this.#remote = discover.for(data.turn);
@@ -73,11 +80,9 @@ export class Discovery {
 		this.photoInput = this.#remote.fields.photo.as('file');
 		this.messageInput = this.#remote.fields.message.as('text');
 		this.form = this.#enhance();
-		const saved = data.saved;
+		const saved = this.#snapshot?.saved;
 		this.turnId = saved?.pending?.turn ?? data.turn;
 		if (!saved) return;
-		this.version = saved.version;
-		this.turns = saved.turns;
 		const last = saved.turns.at(-1);
 		if (!saved.pending && last?.recipe) this.recipe.apply(last.recipe, last.fixed);
 		else if (saved.plan) {
@@ -85,8 +90,6 @@ export class Discovery {
 			this.recipe.previous = saved.plan.previous;
 		}
 		if (saved.pending) {
-			this.retrying = true;
-			this.needsPhoto = saved.pending.photo;
 			this.revising = saved.plan?.revise ?? false;
 			this.#remote.fields.message.set(saved.pending.message);
 		}
@@ -140,30 +143,22 @@ export class Discovery {
 			if (form.pending > 1) return;
 			this.#submissionError = undefined;
 			try {
-				// A default refresh would replace the unsaved conversation ID before navigation.
 				if (!(await form.submit().updates())) return;
 			} catch (cause) {
 				this.#submissionError = classifyFailure(cause);
 				return;
 			}
-			if (!form.element.isConnected || !form.result || !('version' in form.result)) return;
-			this.version = form.result.version;
+			if (!form.element.isConnected || !form.result || !('saved' in form.result)) return;
 			const url = new URL(location.href);
 			url.searchParams.set('id', this.id);
 			if (url.href !== location.href) await goto(url, { replace: true, reset: false });
-			if ('turn' in form.result && form.result.turn) {
-				this.turnId = crypto.randomUUID();
-				this.retrying = this.needsPhoto = false;
-				this.turns.push(form.result.turn);
-				const { recipe, fixed } = form.result.turn;
-				if (recipe && fixed) this.recipe.apply(recipe, fixed);
-				this.revising = false;
-				form.fields.message.set('');
-				this.removePhoto();
-			} else {
-				this.retrying = true;
-				this.needsPhoto = !!this.photo;
-			}
+			if (!form.element.isConnected || 'error' in form.result) return;
+			this.turnId = crypto.randomUUID();
+			const last = this.turns.at(-1);
+			if (last?.recipe) this.recipe.apply(last.recipe, last.fixed);
+			this.revising = false;
+			form.fields.message.set('');
+			this.removePhoto();
 		});
 	}
 }
