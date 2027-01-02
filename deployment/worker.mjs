@@ -1,3 +1,4 @@
+import { migrate } from './local-db.mjs';
 import { buildInChild } from '@alchemy.run/frontend-frameworks/sveltekit/source';
 import { layer } from '@effect/platform-node/NodeServices';
 import * as Effect from 'effect/Effect';
@@ -30,6 +31,7 @@ if (command !== 'build') {
 		convertV4MiniflareOptions({
 			...compatibility,
 			host: values.ip,
+			d1Databases: ['DB'], d1Persist: command === 'preview' ? '.wrangler/preview' : false,
 			bindings: emulator ? { DISCOVER_EMULATOR: emulator.origin, OPENAI_MODEL: 'gpt-x' } : {},
 			port: command === 'check' ? 0 : Number(values.port),
 			modules: serverModules.map((file) => ({
@@ -44,6 +46,7 @@ if (command !== 'build') {
 			}
 		})
 	);
+	await migrate(await worker.getD1Database('DB'));
 	if (command === 'check') {
 		try {
 			const response = await worker.dispatchFetch('http://localhost/');

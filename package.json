@@ -26,12 +26,15 @@
     "@fontsource/noto-serif-tc": "6.0.1",
     "@stylexjs/stylex": "0.19.2",
     "ai": "7.1.15",
+    "drizzle-orm": "0.45.4",
     "effect": "4.1.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.85",
     "@alchemy.run/frontend-frameworks": "2.0.0-beta.85",
+    "@alchemy.run/sql": "2.0.0-beta.85",
+    "@cloudflare/workers-types": "5.20261229.1",
     "@effect/platform-node": "4.1.2",
     "@emulators/ai": "0.15.0",
     "@opentelemetry/api": "1.10.0",
@@ -41,6 +44,7 @@
     "@sveltejs/vite-plugin-svelte": "7.0.0",
     "@types/node": "22.20.7",
     "alchemy": "2.0.0-beta.85",
+    "drizzle-kit": "0.31.11",
     "emulate": "0.15.0",
     "miniflare": "5.20261201.0-beta",
     "svelte": "5.57.1",

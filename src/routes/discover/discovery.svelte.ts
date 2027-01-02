@@ -1,12 +1,12 @@
 import { hasDiscoveryInput } from '../../lib/discovery-input';
-import { supportsClaim } from '../../lib/bean-evidence';
+import { goto } from '$app/navigation';
+import type { PageData } from './$types';
 import { PackagePhoto } from '../../lib/package-photo';
 import { Schema } from 'effect';
 import { Recipe } from '../../lib/recipe';
 import { tick } from 'svelte';
 import { RecipeDraft } from './recipe.svelte';
 import { isHttpError } from '@sveltejs/kit';
-import type { DiscoveryTurn } from '../../lib/server/ai-provider';
 import { discover } from './discover.remote';
 
 type SubmissionError =
@@ -40,86 +40,125 @@ function recoveryMessage(error: SubmissionError) {
 // Local editing can validate a recipe while the chat composer is still empty.
 const preflight = Schema.toStandardSchemaV1(Schema.Struct({
 	photo: Schema.optional(PackagePhoto),
-	recipe: Recipe, message: Schema.String, history: Schema.String, brewing: Schema.String
+	recipe: Recipe, message: Schema.String, conversation: Schema.String, turnId: Schema.String, version: Schema.String, brewing: Schema.String
 }));
 
 export class Discovery {
-	validate() {
-		void discover.validate({ all: true, preflightOnly: true });
-	}
+	readonly #remote!: ReturnType<typeof discover.for>;
+	readonly recipe!: RecipeDraft;
+	readonly form;
+	readonly photoInput;
+	readonly messageInput;
 
-	recipe = new RecipeDraft(discover.fields.recipe);
-	recipeError = $derived(discover.fields.recipe.allIssues()?.[0]?.message);
-	turns = $state<DiscoveryTurn[]>([]);
+	validate = () => {
+		void this.#remote.validate({ all: true, preflightOnly: true });
+	};
+
+	recipeError = $derived(this.#remote.fields.recipe.allIssues()?.[0]?.message);
+	readonly #page!: () => PageData;
+	#snapshot = $derived.by(() => {
+		const data = this.#page();
+		return data.history ? data.history.current ?? data.initial : null;
+	});
+	failure = $derived(this.#snapshot?.failure);
+	turns = $derived(this.#snapshot?.saved?.turns ?? []);
 	#submissionError = $state<SubmissionError>();
 
-	// Keep the original description and the evidence behind the latest claims.
-	// Fill the remaining slots with recent discussion, in chronological order.
-	#history = $derived.by(() => {
-		const selected = new Set([0]);
-		for (const [field, claim] of Object.entries(this.turns.at(-1)?.claims ?? {})) {
-			if (!claim) continue;
-			const index = this.turns.findLastIndex(turn => supportsClaim(turn, field, claim));
-			if (index >= 0) selected.add(index);
+	readonly id: string;
+	version = $derived(this.#snapshot?.saved?.version ?? 0);
+	turnId = $state('');
+	retrying = $derived(!!this.#snapshot?.saved?.pending);
+	needsPhoto = $derived(!!this.#snapshot?.saved?.pending?.photo);
+	stale = $derived(!!this.#remote.result && 'stale' in this.#remote.result && this.#remote.result.stale);
+	constructor(page: () => PageData) {
+		this.#page = page;
+		const data = page();
+		this.id = data.id;
+		// Isolate fields and late results even when revisiting the same conversation.
+		this.#remote = discover.for(data.turn);
+		this.recipe = new RecipeDraft(this.#remote.fields.recipe);
+		this.photoInput = this.#remote.fields.photo.as('file');
+		this.messageInput = this.#remote.fields.message.as('text');
+		this.form = this.#enhance();
+		const saved = this.#snapshot?.saved;
+		this.turnId = saved?.pending?.turn ?? data.turn;
+		if (!saved) return;
+		const last = saved.turns.at(-1);
+		if (!saved.pending && last?.recipe) this.recipe.apply(last.recipe, last.fixed);
+		else if (saved.plan) {
+			this.recipe.apply(saved.plan.current, saved.plan.fixed);
+			this.recipe.previous = saved.plan.previous;
 		}
-		for (let i = this.turns.length - 1; selected.size < 12 && i >= 0; i--) selected.add(i);
-		return this.turns
-			.filter((_, index) => selected.has(index))
-			.map(({ message, explanation, readings }) => ({ message, explanation, readings }));
-	});
-	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+		if (saved.pending) {
+			this.revising = saved.plan?.revise ?? false;
+			this.#remote.fields.message.set(saved.pending.message);
+		}
+	}
+	get conversationInput() { return this.#remote.fields.conversation.as('hidden', this.id); }
+	turnInput = $derived(this.#remote.fields.turnId.as('hidden', this.turnId));
+	versionInput = $derived(this.#remote.fields.version.as('hidden', String(this.version)));
 	revising = $state(false);
-	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
+	brewingInput = $derived(this.#remote.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
 	photoElement?: HTMLInputElement;
-	photoInput = discover.fields.photo.as('file');
-	photo = $derived(discover.fields.photo.value());
+
+	photo = $derived(this.#remote.fields.photo.value());
+	changePhoto() {
+		// A lost response may already have committed the old file's readings.
+		if (this.#submissionError) this.turnId = crypto.randomUUID();
+		this.revising = false;
+	}
 	removePhoto() {
+		this.changePhoto();
 		// Clearing the remote field alone leaves the browser's FileList populated.
 		if (this.photoElement) this.photoElement.value = '';
-		discover.fields.photo.set(undefined);
+		this.#remote.fields.photo.set(undefined);
 	}
-	composing = $derived(!!this.photo || (!!discover.fields.message.value() && !this.revising));
+	composing = $derived(!!this.photo || (!!this.#remote.fields.message.value() && !this.revising));
 	async revise() {
-		if (this.pending || this.composing || this.recipeError) return;
+		if (this.pending || this.composing || this.recipeError || this.needsPhoto || this.stale) return;
 		this.revising = true;
-		discover.fields.message.set('請依照我的修改重新調整配方。');
+		this.#remote.fields.message.set('請依照我的修改重新調整配方。');
 		await tick();
-		discover.element?.requestSubmit();
+		this.#remote.element?.requestSubmit();
 	}
 
-	messageInput = discover.fields.message.as('text');
-	pending = $derived(discover.pending > 0);
-	photoError = $derived(discover.fields.photo.issues()?.[0]?.message);
+	pending = $derived(this.#remote.pending > 0);
+	photoError = $derived(this.#remote.fields.photo.issues()?.[0]?.message);
 	canSubmit = $derived(
-		!this.pending && !this.recipeError && !this.photoError &&
-		hasDiscoveryInput(discover.fields.message.value(), this.photo)
+		!this.pending && !this.stale && (!this.needsPhoto || !!this.photo) && !this.recipeError && !this.photoError &&
+		hasDiscoveryInput(this.#remote.fields.message.value(), this.photo)
 	);
 
 	error = $derived.by(() => {
 		if (this.pending) return '';
 		if (this.photoError) return this.photoError;
 		if (this.#submissionError) return recoveryMessage(this.#submissionError);
-		if (discover.fields.allIssues()?.length && !this.recipeError) return '請確認對話內容，並輸入 1 到 2000 字。';
-		const result = discover.result;
+		if (this.#remote.fields.allIssues()?.length && !this.recipeError) return '請確認對話內容，並輸入 1 到 2000 字。';
+		const result = this.#remote.result;
 		return result && 'error' in result ? result.error : '';
 	});
 
-	form = discover.preflight(preflight).enhance(async (form) => {
-		if (form.pending > 1) return;
-		this.#submissionError = undefined;
-		try {
-			if (!(await form.submit())) return;
-		} catch (cause) {
-			this.#submissionError = classifyFailure(cause);
-			return;
-		}
-		if (form.result && 'turn' in form.result) {
-			this.turns.push(form.result.turn);
-			const { recipe, fixed } = form.result.turn;
-			if (recipe && fixed) this.recipe.apply(recipe, fixed);
+	#enhance() {
+		return this.#remote.preflight(preflight).enhance(async (form) => {
+			if (form.pending > 1) return;
+			this.#submissionError = undefined;
+			try {
+				if (!(await form.submit().updates())) return;
+			} catch (cause) {
+				this.#submissionError = classifyFailure(cause);
+				return;
+			}
+			if (!form.element.isConnected || !form.result || !('saved' in form.result)) return;
+			const url = new URL(location.href);
+			url.searchParams.set('id', this.id);
+			if (url.href !== location.href) await goto(url, { replace: true, reset: false });
+			if (!form.element.isConnected || 'error' in form.result) return;
+			this.turnId = crypto.randomUUID();
+			const last = this.turns.at(-1);
+			if (last?.recipe) this.recipe.apply(last.recipe, last.fixed);
 			this.revising = false;
 			form.fields.message.set('');
 			this.removePhoto();
-		}
-	});
+		});
+	}
 }

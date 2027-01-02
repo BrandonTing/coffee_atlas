@@ -48,9 +48,15 @@ Use a trusted, reviewed checkout and one maintainer machine. No deployment runs 
 
 Keep an encrypted backup of `.alchemy/state` after each release. Serialize releases on the same checkout. If interrupted, inspect the plan and Cloudflare inventory before retrying. If state is missing, restore the matching backup first. Avoid blind adoption or deletion. Shared state and automated private PR previews remain in [#16](https://github.com/BrandonTing/coffee_atlas/issues/16).
 
+## Brew Lab history
+
+Open `/discover` to start a conversation or resume a recent one. This database is shared by everyone with access to the private Worker. Keep the existing Access gate in place. Development and preview use separate Miniflare stores under `.wrangler/`, and tests use disposable databases.
+
+After editing [the schema](src/lib/server/tables.ts), run `pnpm exec drizzle-kit generate --name <change>` and review and commit the SQL and metadata in `drizzle/`. Alchemy applies the staged SQL locally and in the production stack. See [ADR 0007](docs/adr/0007-d1-persistence.md).
+
 ## AI Provider
 
-Discover sends each submitted message and up to 12 earlier exchanges (the initial description, messages supporting the latest claims and recent discussion) to a [SvelteKit remote form](src/routes/discover/discover.remote.ts). The experimental `remoteFunctions` flag is enabled in [Vite config](vite.config.ts). Effect Schema validates the submitted fields through Standard Schema before the provider runs. The page keeps the conversation until navigation or reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
+Discover sends each submission to a [SvelteKit remote form](src/routes/discover/discover.remote.ts). The experimental `remoteFunctions` flag is enabled in [Vite config](vite.config.ts). Effect Schema validates the submitted fields through Standard Schema before the provider runs. Brew Lab saves the submission in D1 before inference. The server selects up to 12 earlier exchanges from saved history, including the initial description, evidence for current claims and recent discussion. Failed turns wait for manual retry. Photos stay transient and require reattachment after reload. The [OpenAI adapter](src/lib/server/openai.ts) returns a validated hypothesis or a typed failure. The manual calculator stays available if the provider fails.
 
 For live requests, the Alchemy stack binds `OPENAI_API_KEY` as a Worker secret and `OPENAI_MODEL` as a runtime variable. Local Vite development reads the same two private variables from an ignored `.env.local`. For live development use `OPENAI_MODEL=gpt-6.1-terra` in `.env.local`. For production set `OPENAI_MODEL=gpt-6.2-sol` in the private release environment file. Both [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) and [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) support Structured Outputs. Submitting with live credentials can incur charges. Leave these variables unset for offline work.
 
