@@ -22,13 +22,40 @@ Start with a new coffee, no collection entry required. Deliver the existing four
 
 ## #4 Resume, reflect and keep favorites
 
-- Automatically retain messages, photos and recipe revisions. List tentative conversations immediately. Every conversation should lead to a confirmed bean independently of favorites. Show a persistent, nonblocking review prompt after identification. Allow correction and explicit confirmation without favoriting a recipe. Reuse confirmed identities unless new evidence conflicts. Exclude pending entries from Atlas.
-- Suggest possible existing matches and let the user choose. Never silently merge. Keep separate bags and roast dates for repeat purchases of the same lot. Different lots, harvests or processing may warrant separate conversations.
+Use Brew Lab as the workspace name and Discover as the entry action. Preserve existing links. Offer a new conversation and a recent list showing pending and confirmed identities. Reuse this conversation list in My Coffee when #5 adds collection browsing, search and filtering.
+
+- Save each valid submission (text and a photo marker where applicable) before requesting AI guidance. If the AI request fails, keep the turn and wait for the brewer to request a retry. Reuse that turn without duplicating the submission.
+- Keep packaging and brewing images only for processing and manual retry on the current page. Release them after success. After reload, ask for re-upload on a failed photo turn. Retain messages, extracted readings, provenance and recipe revisions.
+- List tentative conversations immediately. Every conversation should lead to a confirmed bean independently of favorites. Show a persistent, nonblocking review prompt after identification. Allow correction and explicit confirmation without favoriting a recipe. Reuse confirmed identities unless new evidence conflicts. Exclude pending entries from Atlas.
+- Expose a read-only, server-side `findBeanCandidates` tool to AI. Validate inputs and results. Defer external MCP access to #22. Retrieve a short list of possible matches using deterministic rules. Give AI only these candidates to compare with the description or photo. Explain matches and conflicts without confidence scores. Ask for useful details in chat and reconsider candidates as evidence arrives without blocking brewing. Let the brewer choose and never silently merge.
+- Different roasters mean distinct beans even for the same green lot. For a repeat purchase of the same lot, recommend resuming the existing conversation even months later. Allow a separate conversation linked to the same bean. Keep separate bags and roast dates. Harvest year is optional. Never infer it from purchase dates. Suggest separate beans when known harvests conflict. Missing years alone do not rule out a match. Consider differences in lot and processing.
 - Continue into multiple hot or iced attempts without a mandatory start action. Protect each attempt's plan from later edits. An explicit report of following that plan supports copying settings, subject to stated exceptions. Never infer measured outcomes.
-- A message boundary alone never establishes a new brew. Use clear context for follow-ups. For “two clicks finer”, identify the baseline or leave the absolute setting unknown. Distinguish reported values from assumptions and clarify only when it affects advice or a draft. Defer automatic grouping of fragments, reconciliation of corrections and detection of new attempts.
+- A message boundary alone never establishes a new brew. Use clear context for follow-ups. For “two clicks finer”, identify the baseline or leave the absolute setting unknown. Distinguish reported values from assumptions and clarify only when it affects advice or a draft. Use unambiguous corrections in advice and drafts while preserving both messages. Defer automatic grouping, reconciliation across attempts and detection of new attempts. Only explicit review and confirmation create a structured brew record.
 - Accept free-text observations including changes while cooling or as ice melts. Omit scores. Describe visible bed features and check possible causes against taste and drawdown. An uneven bed alone need not prompt a change. Compare attempts on request and explain confounders.
-- Keep a satisfying recipe, repeat after a confounder such as an accidental long bloom, or adjust one variable with an observation target. Favoriting remains independent. Occasionally invite a prediction without blocking progress.
-- 收藏配方 opens an editable draft for the chosen recipe and relevant observations. Confirm explicitly. Previous attempts remain searchable without requiring individual records.
+- Keep a satisfying recipe, repeat after a confounder such as an accidental long bloom, or adjust one variable with an observation target. Explain the recommendation in chat without a required workflow action. Favoriting remains independent. Occasionally invite a prediction without blocking progress.
+- Allow reflection on a brew made without a prior recipe. Leave its plan unknown. Keep each completed recipe revision selectable from history, excluding intermediate keystrokes. Offer 以此配方討論 alongside 收藏配方. Referencing a recipe gives the conversation context without implying it was brewed.
+
+### History and coaching
+
+- Group the chronological conversation by recipe revision. Collapse older sections, expand the latest and preserve discussion without a recipe. A section can cover several brews or none.
+- When a revision is superseded, summarize the previous section in the same AI response where practical. Link the summary to its source messages. Label it as a replaceable AI interpretation and preserve the original messages and confirmed facts.
+- Limit AI context to relevant confirmed facts, calibration, selected plans, summaries, recent turns and referenced history. Allow a read-only tool to retrieve supporting excerpts within the current conversation.
+- Render validated data through application-owned components for matches, bean confirmation, recipe revisions, adjustments, comparisons and favorite review. Show the proposed change and reasoning. Create a revision only when the brewer applies it or explicitly asks for a change in chat.
+
+### Favorite review
+
+- 收藏配方 opens an editable draft for the chosen recipe and relevant observations. Suggest an editable name grounded in available evidence. Allow incomplete drafts. Highlight missing fields immediately. On invalid confirmation show an alert, focus the first error and preserve edits. Confirm explicitly. An unbrewed recipe can be favorited without creating a brew or feedback. Previous attempts remain searchable without requiring individual records.
+- Require a bean name or alias, favorite name, hot or iced method, dose, hot water, temperature, grind setting and ice quantity for iced coffee. Bean confirmation, detailed pours, measured duration and tasting notes are optional. A pending bean stays off Atlas.
+- Default the reusable recipe to reported settings. Clearly mark any missing settings borrowed from the selected plan. Never copy those defaults into actuals. Editing the favorite leaves the plan and actuals intact.
+- Allow another reviewed brew to link to an existing favorite without duplicating it. Offer a separate favorite for a changed recipe. Defer corrections to confirmed records to #5.
+
+### Recovery and privacy
+
+- Keep conversations, extracted evidence, recipe revisions and confirmed records available across the private owner's devices. Keep brewing preferences device-local.
+- Keep unconfirmed favorite edits out of server storage. After interruption the brewer can regenerate the draft from retained history. Restoring unsaved edits locally is optional. Canceling leaves the conversation intact.
+- If an edit is stale, preserve the unsaved input and offer to load the latest version. Keep review edits after a failed confirmation. Retrying a successful confirmation must return the original result.
+- Explain what survives before confirming deletion. Remove conversation messages, summaries and unreferenced revisions. Preserve confirmed records, favorites and their supporting snapshots and provenance.
+- Prioritize $0 infrastructure costs and leave room in shared quotas for other projects. Use [D1 subject to integration verification](adr/0007-d1-persistence.md). Defer image storage. Verify migrations, manual export and provider recovery before production. Defer scheduled backups and require approval for paid infrastructure.
 
 ## Subsequent milestones
 
