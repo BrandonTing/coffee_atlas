@@ -75,3 +75,57 @@ test('resuming a failed revision keeps its intent and loads local preferences wi
 	await expect(editor.getByLabel('濾杯')).toHaveValue('V60');
 	await expect(editor.getByLabel('粉量 (g)')).toHaveValue('19');
 });
+
+test('client navigation isolates drafts and restores saved history on Back', async ({ page }) => {
+	await page.goto('/discover');
+	const composer = page.getByRole('textbox');
+	const photo = page.getByLabel('咖啡豆包裝照片');
+	await composer.fill('SL34，包裝寫 honey and black tea · switching');
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	const saved = page.url();
+	await composer.fill('尚未送出');
+	await photo.setInputFiles('tests/fixtures/kenya.png');
+	const document = await page.evaluateHandle(() => window.document);
+	await page.getByRole('link', { name: '開始新對話' }).tap();
+	await expect(page).toHaveURL(/\/discover$/);
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await expect(composer).toHaveValue('');
+	await expect(photo).toHaveValue('');
+	await expect(page.getByText('手動建立配方')).toBeVisible();
+	await page.goBack();
+	await expect(page).toHaveURL(saved);
+	await expect(page.getByRole('article')).toContainText('switching');
+	await expect(composer).toHaveValue('');
+	await expect(photo).toHaveValue('');
+	await expect(page.getByRole('button', { name: /目前配方/ })).toBeVisible();
+	await page.goForward();
+	await page.getByRole('link', { name: /switching.*待確認/ }).tap();
+	await expect(page.getByRole('article')).toContainText('switching');
+	expect(await document.evaluate(original => original === window.document)).toBe(true);
+});
+
+test('a late submission cannot redirect a new conversation or replace its draft', async ({ page }) => {
+	await page.goto('/discover');
+	const reply = Promise.withResolvers<void>();
+	const saved = Promise.withResolvers<void>();
+	await page.route('**/remote/**', async route => {
+		const response = await route.fetch();
+		saved.resolve();
+		await reply.promise;
+		await route.fulfill({ response });
+	}, { times: 1 });
+	const composer = page.getByRole('textbox');
+	await composer.fill('SL34，包裝寫 honey and black tea · late reply');
+	await page.getByRole('button', { name: '送出' }).tap();
+	await saved.promise;
+	await page.getByRole('link', { name: '開始新對話' }).tap();
+	await expect(page.getByRole('link', { name: /late reply.*待確認/ })).toBeVisible();
+	await composer.fill('另一包豆子');
+	const received = page.waitForResponse('**/remote/**');
+	reply.resolve();
+	await (await received).finished();
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await expect(composer).toHaveValue('另一包豆子');
+	await expect(page).toHaveURL(/\/discover$/);
+});
