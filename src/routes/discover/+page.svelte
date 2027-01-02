@@ -7,7 +7,27 @@
 	import * as stylex from '@stylexjs/stylex';
 	import highlands from './highlands.png';
 
-	const discovery = new Discovery();
+	import type { PageProps } from './$types';
+	import { untrack } from 'svelte';
+	import { removeConversation } from './discover.remote';
+
+	let { data }: PageProps = $props();
+	const discovery = new Discovery(untrack(() => data));
+	let confirming = $state(false);
+	let deleting = $state(false);
+	let deleteError = $state('');
+	async function remove() {
+		deleting = true;
+		try {
+			const failure = await removeConversation({ id: discovery.id, version: discovery.version });
+			if (!failure) return location.replace(resolve('/discover'));
+			deleteError = failure.error;
+		} catch {
+			deleteError = '刪除失敗，請稍後重試。';
+		}
+		deleting = false;
+		confirming = false;
+	}
 
 	const styles = stylex.create({
 		turn: { overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', borderBlockStart: '1px solid #9ca779', paddingBlockStart: '1rem' },
@@ -64,6 +84,31 @@
 	<figcaption {...stylex.attrs(styles.region)}>BREW LAB</figcaption>
 </figure>
 <h1 lang="zh-TW" {...stylex.attrs(styles.title)}>探索咖啡豆</h1>
+<nav lang="zh-TW" data-sveltekit-reload aria-label="Brew Lab">
+	<a href={resolve('/discover')}>開始新對話</a>
+	{#if discovery.version}
+		<button disabled={discovery.pending} onclick={() => confirming = true}>刪除對話</button>
+	{:else}
+		<h2>最近對話</h2>
+		<div class="history">
+			{#if data.listFailed}<p role="alert">無法讀取最近對話。</p>
+			{:else if !data.recent.length}<p>送出後，對話會自動保留在這裡。</p>{/if}
+			{#each data.recent as item}
+				<a class="recent" href={resolve('/discover') + '?id=' + item.id}>{item.message.slice(0, 45) || '包裝照片'} · 待確認</a>
+			{/each}
+		</div>
+	{/if}
+	{#if confirming}
+		<p>將刪除對話、摘要和未被引用的配方版本。已確認的紀錄、收藏與相關配方及來源會保留。</p>
+		<button disabled={deleting} onclick={() => confirming = false}>取消</button>
+		<button disabled={deleting || discovery.pending} onclick={remove}>確認刪除</button>
+	{/if}
+	{#if deleteError}<p role="alert">{deleteError}</p>{/if}
+	{#if discovery.stale || deleteError}<a href={resolve('/discover') + '?id=' + discovery.id}>載入最新對話</a>{/if}
+</nav>
+{#if data.failure}
+	<p role="alert">{data.failure === 'Missing' ? '找不到這段對話。' : '無法讀取對話，請稍後重試。'}</p>
+{:else}
 <form {...discovery.form} oninput={discovery.validate} enctype="multipart/form-data" novalidate>
 	<section lang="zh-TW" aria-label="咖啡豆對話">
 		<p {...stylex.attrs(styles.description)}>上傳包裝照片，或告訴我包裝上的文字和你想了解的風味。我們一起看看這支豆子有哪些特色。</p>
@@ -80,7 +125,12 @@
 			{/each}
 		</div>
 
-		<input {...discovery.historyInput} />
+		<input {...discovery.conversationInput} />
+		<input {...discovery.turnInput} />
+		<input {...discovery.versionInput} />
+		{#if discovery.retrying}
+			<p>訊息已保留。{discovery.needsPhoto && !discovery.photo ? '請重新上傳照片後重試。' : '重試後才會重新分析。'}</p>
+		{/if}
 		<input {...discovery.brewingInput} />
 		<label {...stylex.attrs(styles.label)}>
 			咖啡豆描述或問題
@@ -101,8 +151,17 @@
 		{#if discovery.recipeError}<p role="alert">請先修正目前配方。{discovery.recipeError}</p>{/if}
 		{#if discovery.error}<p role="alert">{discovery.error}</p>{/if}
 		<button type="submit" {...stylex.attrs(styles.send)} disabled={!discovery.canSubmit}>
-			{discovery.pending ? '正在整理…' : discovery.error ? '重試' : '送出'}
+			{discovery.pending ? '正在整理…' : discovery.error || discovery.retrying ? '重試' : '送出'}
 		</button>
 	</section>
 	<RecipeEditor {discovery} />
 </form>
+{/if}
+
+<style>
+	nav { margin-block: 1rem; }
+	nav button { min-height: 44px; margin-inline-start: .75rem; }
+	nav h2 { font-size: 1rem; }
+	.history { max-height: 10rem; overflow-y: auto; }
+	.recent { display: block; padding-block: .75rem; overflow-wrap: anywhere; border-top: 1px solid #9ca779; }
+</style>

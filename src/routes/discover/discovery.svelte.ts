@@ -1,5 +1,6 @@
 import { hasDiscoveryInput } from '../../lib/discovery-input';
-import { supportsClaim } from '../../lib/bean-evidence';
+import { replaceState } from '$app/navigation';
+import type { PageData } from './$types';
 import { PackagePhoto } from '../../lib/package-photo';
 import { Schema } from 'effect';
 import { Recipe } from '../../lib/recipe';
@@ -40,7 +41,7 @@ function recoveryMessage(error: SubmissionError) {
 // Local editing can validate a recipe while the chat composer is still empty.
 const preflight = Schema.toStandardSchemaV1(Schema.Struct({
 	photo: Schema.optional(PackagePhoto),
-	recipe: Recipe, message: Schema.String, history: Schema.String, brewing: Schema.String
+	recipe: Recipe, message: Schema.String, conversation: Schema.String, turnId: Schema.String, version: Schema.String, brewing: Schema.String
 }));
 
 export class Discovery {
@@ -53,21 +54,34 @@ export class Discovery {
 	turns = $state<DiscoveryTurn[]>([]);
 	#submissionError = $state<SubmissionError>();
 
-	// Keep the original description and the evidence behind the latest claims.
-	// Fill the remaining slots with recent discussion, in chronological order.
-	#history = $derived.by(() => {
-		const selected = new Set([0]);
-		for (const [field, claim] of Object.entries(this.turns.at(-1)?.claims ?? {})) {
-			if (!claim) continue;
-			const index = this.turns.findLastIndex(turn => supportsClaim(turn, field, claim));
-			if (index >= 0) selected.add(index);
+	readonly id: string;
+	version = $state(0);
+	turnId = $state('');
+	retrying = $state(false);
+	needsPhoto = $state(false);
+	stale = $derived(!!discover.result && 'stale' in discover.result && discover.result.stale);
+	constructor(data: PageData) {
+		this.id = data.id;
+		const saved = data.saved;
+		this.turnId = saved?.pending?.turn ?? data.turn;
+		if (!saved) return;
+		this.version = saved.version;
+		this.turns = saved.turns;
+		const last = saved.turns.at(-1);
+		if (!saved.pending && last?.recipe) this.recipe.apply(last.recipe, last.fixed);
+		else if (saved.plan) {
+			this.recipe.apply(saved.plan.current, saved.plan.fixed);
+			this.recipe.previous = saved.plan.previous;
 		}
-		for (let i = this.turns.length - 1; selected.size < 12 && i >= 0; i--) selected.add(i);
-		return this.turns
-			.filter((_, index) => selected.has(index))
-			.map(({ message, explanation, readings }) => ({ message, explanation, readings }));
-	});
-	historyInput = $derived(discover.fields.history.as('hidden', JSON.stringify(this.#history)));
+		if (saved.pending) {
+			this.retrying = true;
+			this.needsPhoto = saved.pending.photo;
+			discover.fields.message.set(saved.pending.message);
+		}
+	}
+	get conversationInput() { return discover.fields.conversation.as('hidden', this.id); }
+	turnInput = $derived(discover.fields.turnId.as('hidden', this.turnId));
+	versionInput = $derived(discover.fields.version.as('hidden', String(this.version)));
 	revising = $state(false);
 	brewingInput = $derived(discover.fields.brewing.as('hidden', JSON.stringify(this.recipe.context(this.revising))));
 	photoElement?: HTMLInputElement;
@@ -91,7 +105,7 @@ export class Discovery {
 	pending = $derived(discover.pending > 0);
 	photoError = $derived(discover.fields.photo.issues()?.[0]?.message);
 	canSubmit = $derived(
-		!this.pending && !this.recipeError && !this.photoError &&
+		!this.pending && !this.stale && (!this.needsPhoto || !!this.photo) && !this.recipeError && !this.photoError &&
 		hasDiscoveryInput(discover.fields.message.value(), this.photo)
 	);
 
@@ -113,13 +127,23 @@ export class Discovery {
 			this.#submissionError = classifyFailure(cause);
 			return;
 		}
-		if (form.result && 'turn' in form.result) {
+		if (!form.result || !('version' in form.result)) return;
+		this.version = form.result.version;
+		const url = new URL(location.href);
+		url.searchParams.set('id', this.id);
+		replaceState(url, {});
+		if (form.result.turn) {
+			this.turnId = crypto.randomUUID();
+			this.retrying = this.needsPhoto = false;
 			this.turns.push(form.result.turn);
 			const { recipe, fixed } = form.result.turn;
 			if (recipe && fixed) this.recipe.apply(recipe, fixed);
 			this.revising = false;
 			form.fields.message.set('');
 			this.removePhoto();
+		} else {
+			this.retrying = true;
+			this.needsPhoto = !!this.photo;
 		}
 	});
 }

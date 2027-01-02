@@ -64,3 +64,29 @@ test('remove an unsupported file and get a clarification for an unreadable label
 	await expect(page.getByRole('article')).toContainText('可以補拍');
 	await expect(page.getByText('手動建立配方')).toBeVisible();
 });
+
+test('a failed photo turn needs reattachment after reload and recovers its evidence and plan', async ({ page }) => {
+	await page.goto('/discover');
+	const photo = page.getByLabel('咖啡豆包裝照片');
+	const caption = page.getByRole('textbox');
+	await caption.fill('這包豆子');
+	await photo.setInputFiles({ ...label, buffer: Buffer.from('unreadable') });
+	await page.getByRole('button', { name: '送出' }).tap();
+	await expect(page.getByRole('alert')).toContainText('JPEG');
+	await expect(photo).toHaveValue(/bag.png$/);
+	await page.reload();
+	await expect(caption).toHaveValue('這包豆子');
+	await expect(photo).toHaveValue('');
+	await expect(page.getByText(/請重新上傳照片/)).toBeVisible();
+	const retry = page.getByRole('button', { name: '重試' });
+	await expect(retry).toBeDisabled();
+	await photo.setInputFiles(label);
+	await retry.tap();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await page.reload();
+	const turn = page.getByRole('article');
+	await expect(turn).toHaveCount(1);
+	await turn.getByText('產地', { exact: true }).tap();
+	await expect(turn).toContainText('包裝照片辨識（未確認） · Kenya');
+	await expect(page.getByRole('button', { name: /目前配方/ })).toBeVisible();
+});

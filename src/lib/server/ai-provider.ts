@@ -14,7 +14,7 @@ export const claimFields = [
 export const claimSources = ['label', 'user', 'photo'] as const;
 const detail = Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(500));
 const reading = Schema.Struct({ field: Schema.Literals(claimFields), value: detail });
-const turn = Schema.Struct({
+export const turn = Schema.Struct({
 	message, explanation,
 	readings: Schema.optional(Schema.Array(reading).check(Schema.isMaxLength(claimFields.length)))
 }).check(Schema.makeFilter(({ message, readings }) => !!message || !!readings));
@@ -26,7 +26,7 @@ const claim = Schema.Struct({
 	value: detail
 });
 
-const context = Schema.Struct({
+export const context = Schema.Struct({
 	previous: Schema.NullOr(Recipe), revise: Schema.Boolean,
 	preferences,
 	fixed: Schema.Struct({
@@ -42,7 +42,9 @@ export const submission = Schema.Struct({
 	photo: Schema.optional(PackagePhoto),
 	recipe: Recipe,
 	brewing: Schema.fromJsonString(Schema.Struct({ ...context.fields, active: Schema.Boolean })),
-	history: Schema.fromJsonString(Schema.Array(turn).check(Schema.isMaxLength(12)))
+	conversation: Schema.String.check(Schema.isUUID()),
+	turnId: Schema.String.check(Schema.isUUID()),
+	version: Schema.NumberFromString.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0))
 }).check(Schema.makeFilter(({ message, photo }) => hasDiscoveryInput(message, photo)));
 
 const override = Schema.Struct({
