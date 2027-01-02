@@ -8,13 +8,13 @@ Established domain language from [roadmap #1](https://github.com/BrandonTing/cof
 The workspace where the user explores a **Bean**, revises a **Proposed Recipe** and reflects on actual brews.
 
 **Bean Conversation**:
-The ongoing discussion of one **Bean** in **Brew Lab**, including photos, recipe revisions and tasting notes. It can be resumed before the bean is confirmed and can span multiple hot and iced **Brew Sessions**.
+The ongoing discussion of one **Bean** in **Brew Lab**, including extracted evidence, recipe revisions and tasting notes. It can be resumed before the bean is confirmed and can span multiple hot and iced **Brew Sessions**.
 
 **Bean**:
-A coffee identity described by available evidence such as producer, harvest, lot, processing and roaster. Repeat purchases of the same identifiable lot can share one **Bean Conversation**.
+A coffee identity described by available evidence such as producer, harvest, lot, processing and roaster. Different roasters define distinct **Beans** even for the same green lot, while a new roast date alone does not change identity.
 
 **Bag**:
-A particular package of a **Bean** with its own roast date and purchase details when known.
+A particular package of a **Bean** with its own roast date and purchase details when known. Several **Bags** can share a **Bean Conversation**, and one **Bean** can have several conversations.
 
 **Bean Confirmation**:
 The user's explicit review and acceptance of a **Bean** identity and supported details for the **Collection**. Unknown details stay unknown and a **Favorite Recipe** is optional.
@@ -56,7 +56,7 @@ The current editable brewing plan, including parameters, reasoning and uncertain
 The version of the **Proposed Recipe** associated with a particular **Brew Session**. Later recommendations leave that plan unchanged.
 
 **Brew Session**:
-An actual brewing event, whether or not the user saves a record of it. An explicit report of following a **Recipe Snapshot** establishes the settings followed, while unreported outcomes such as elapsed time remain unknown.
+An actual brewing event, with or without a prior **Proposed Recipe** or saved record. An explicit report of following a **Recipe Snapshot** establishes the settings followed, while unreported outcomes such as elapsed time remain unknown.
 
 **Tasting Feedback**:
 The user's own description of an actual brew's aroma, taste and mouthfeel, including any changes as the drink cools or ice melts.
@@ -68,7 +68,7 @@ An AI-proposed explanation or possible adjustment, distinct from a user observat
 The attribution of information to sources such as label extraction, user input, an external reference or AI inference, including an explicit unknown where applicable.
 
 **Favorite Recipe**:
-A recipe the user has reviewed and chosen to revisit. It can include observations from a particular **Brew Session**, including an unsuccessful attempt worth learning from.
+A recipe the user has reviewed and chosen to revisit, even before brewing it. It can be linked to multiple **Brew Sessions**, including unsuccessful attempts worth learning from.
 
 **Structured Draft**:
 An editable extraction prepared for review when the user chooses to keep a **Favorite Recipe**. It becomes a **Confirmed Structured Record** only after explicit confirmation.

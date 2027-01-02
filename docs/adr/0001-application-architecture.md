@@ -12,7 +12,7 @@
 - Svelte owns presentation, temporary editing state, and ordinary interaction handlers; those handlers may use plain TypeScript.
 - SvelteKit server handlers stay thin: decode requests, invoke Effect workflows, and translate results into safe browser responses.
 - Use Effect for integration workflows, schema validation, typed expected failures, and dependency injection. Keep business rules testable independently of HTTP and components.
-- Choose state machines when a feature benefits from explicit states and transitions, regardless of time pressure. When introducing one, integrate XState with `@xstate/effect`, subject to compatibility verification. No state machine is required merely for an AI request.
+- Defer XState experiments until after MVP so the same workflow can be compared against its shipped Svelte and Effect implementation. When introducing one, integrate XState with `@xstate/effect`, subject to compatibility verification. No state machine is required merely for an AI request.
 - Test the first AI Provider slice deterministically with an injected fake AI Provider. Cover valid output, malformed external data, and provider failure. Add a browser test through the real SvelteKit boundary for submission and visible result/recovery behavior. Live-provider checks are separate and optional.
 
 ## Alternatives
@@ -25,7 +25,7 @@
 
 Application workflows can be tested without a browser or production credentials. Server handlers must deliberately translate Effect results into browser-safe responses.
 
-Open: feature-specific transport; StyleX evaluation when styling the application. TanStack AI is deferred in [ADR 0002](0002-ai-integration-boundary.md). State-machine adoption remains feature-specific. No persistence technology or conversation recovery mechanism is selected here; those choices belong to the slices that need them.
+Open: feature-specific transport; StyleX evaluation when styling the application. TanStack AI is deferred in [ADR 0002](0002-ai-integration-boundary.md). State-machine adoption remains feature-specific. See [ADR 0007](0007-d1-persistence.md) for the first persistence decision.
 
 Version evidence checked on 2026-11-03 (baseline approved in interview; not yet installed):
 

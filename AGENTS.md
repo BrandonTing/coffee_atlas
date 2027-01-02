@@ -11,7 +11,7 @@ Coffee Atlas is an **AI-native, mobile-first coffee learning companion**. Its fi
 1. Discover a new bean from a packaging photo or natural-language description.
 2. Learn about its origin, processing, roast, and uncertainty; get an **editable, explained** AI recipe.
 3. Brew, describe actual parameters and tasting feedback, and discuss plausible adjustments.
-4. Automatically retain the Bean Conversation, photos and recipe revisions across visits. Multiple attempts can share one conversation.
+4. Automatically retain the Bean Conversation, extracted evidence and recipe revisions across visits. Multiple attempts can share one conversation.
 5. Prompt for explicit bean confirmation without blocking recommendations or brewing. Pending entries stay visible in My Coffee and off Atlas.
 6. On 收藏配方, draft the selected recipe and relevant observations for review. Confirm explicitly before creating a favorite. Bean confirmation is independent.
 
@@ -76,7 +76,7 @@ A subsequent message can switch modes without rewriting existing issues, redoing
 - Current direction: TypeScript, SvelteKit (verify actual stable/version compatibility), Effect 4 for Schema, typed failures, services and async workflows. Treat these as learning and product directions, not permission to overengineer.
 - Introduce abstractions only when a concrete feature needs them. Favor simple, testable interfaces and readable domain terminology.
 - Keep AI provider calls behind a server/trusted boundary; never ship secret API credentials to the browser. API key vs ChatGPT Login and billing decisions are deferred; don't lock the project to an auth mechanism prematurely.
-- XState v6 / experimental `@xstate/effect` is **optional research**, not a mandatory dependency. Adopt/defer/reject it based on demonstrated workflow complexity and Svelte compatibility.
+- XState v6 / experimental `@xstate/effect` is **optional post-MVP research**. Compare a concrete workflow against the shipped Svelte and Effect implementation. Adopt/defer/reject it based on demonstrated workflow complexity and Svelte compatibility.
 - Preserve provenance and user confirmation for AI-extracted data. AI responses must pass schema validation at the boundary and may require user correction.
 - The first release should not require Rust, 3D terrain, a general agent framework, or a login system.
 
@@ -104,19 +104,23 @@ A subsequent message can switch modes without rewriting existing issues, redoing
 
 ```md
 ## Scope
+
 Issue #N · Mode: Balanced / Ship / Deep Learning
 User-visible behavior added:
 
 ## Verification
+
 - [ ] Relevant tests (commands/results):
 - [ ] Manual UI/API verification (steps/results):
 - Not run / blocked:
 
 ## Design and risk
+
 - Key decision or constraint:
 - Known limitations:
 
 ## Learning Gate (Balanced)
+
 - Problem:
 - Choice and why:
 - Alternative:
@@ -126,7 +130,7 @@ User-visible behavior added:
 
 ## First implementation milestones
 
-- **#2 Foundation:** verify SvelteKit/Effect versions, scaffold the app, establish a minimal trusted AI-provider boundary; optional XState/Effect spike only.
+- **#2 Foundation:** verify SvelteKit/Effect versions, scaffold the app, establish a minimal trusted AI-provider boundary.
 - **#3 Discover:** picture or text → AI bean explanation → editable suggested recipe (no prior collection entry required).
 - **#4 Brew & Reflect:** resume history, confirm beans, compare attempts in conversation and review favorites.
 - **#5 My Coffee:** search beans and conversations. **#7 Atlas:** explore confirmed origins at supported precision.
